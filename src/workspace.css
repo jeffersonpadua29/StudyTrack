@@ -20,11 +20,36 @@
   height: auto;
   border-radius: 12px;
 }
+.class-request-panel {
+  margin-bottom: 16px;
+}
+.class-request-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.class-rankings {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.class-progress-control {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
 .app-shell .sidebar-brand {
-  margin: 0 0 16px;
+  justify-content: center;
+  margin: 0 0 12px;
 }
 .sidebar-brand .studytrack-logo {
-  max-width: 194px;
+  max-width: 128px;
 }
 .auth-story .studytrack-logo {
   max-width: 300px;
@@ -82,6 +107,13 @@
 }
 .auth-page .auth-story {
   background: #ebe6fa;
+}
+.auth-story--account {
+  justify-content: flex-start;
+  gap: clamp(32px, 8vh, 84px);
+}
+.auth-story--account .auth-story-copy {
+  margin: 0;
 }
 .auth-page .auth-story h2 {
   max-width: 13ch;

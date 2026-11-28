@@ -26,8 +26,14 @@ import {
 import { dateKey, displayDate, isOverdue } from "../lib/dates";
 import type { ClassRoom, Role } from "../types";
 import Notes from "./Notes";
+import { OnlineClass, OnlineClasses } from "./OnlineClasses";
 export default function Classes() {
-  const { data, update, toast, online } = useApp();
+  const { online } = useApp();
+  return online ? <OnlineClasses /> : <DemoClasses />;
+}
+
+function DemoClasses() {
+  const { data, update, toast } = useApp();
   const [modal, setModal] = useState<"create" | "join" | null>(null);
   const [q, setQ] = useState("");
   const [error, setError] = useState("");
@@ -66,14 +72,19 @@ export default function Classes() {
       setModal(null);
       navigate(`/classes/${c.id}`);
     } else {
+      const code = crypto
+        .randomUUID()
+        .replaceAll("-", "")
+        .slice(0, 10)
+        .toUpperCase();
       const c: ClassRoom = {
         id: crypto.randomUUID(),
         name: String(form.get("name")).trim(),
-        code: String(form.get("code")).trim(),
-        instructor: String(form.get("instructor")).trim(),
+        code,
+        instructor: data.profile.name,
         members: 1,
         role: "Owner",
-        invite: crypto.randomUUID().slice(0, 6).toUpperCase(),
+        invite: code,
         color: "indigo",
         description: String(form.get("description")),
       };
@@ -88,13 +99,9 @@ export default function Classes() {
     <>
       <PageHeading
         title="My classes"
-        description={
-          online
-            ? "Organize coursework in your private workspace."
-            : "A shared space for your coursework and your people."
-        }
+        description="A shared space for your coursework and your people."
       >
-        {!online && (
+        {
           <button
             className="btn"
             onClick={() => {
@@ -105,7 +112,7 @@ export default function Classes() {
             <Icon icon={Users} />
             Join class
           </button>
-        )}
+        }
         <button className="btn primary" onClick={() => setModal("create")}>
           <Icon icon={Plus} />
           Create class
@@ -147,7 +154,11 @@ export default function Classes() {
                   <Avatar name={c.instructor} />
                   <span>
                     {c.instructor}
-                    <small>Instructor</small>
+                    <small>
+                      {c.role === "Owner" && c.instructor === data.profile.name
+                        ? "Class admin"
+                        : "Instructor"}
+                    </small>
                   </span>
                 </div>
                 <footer>
@@ -183,14 +194,6 @@ export default function Classes() {
                 <Field label="Class name">
                   <input autoFocus name="name" required maxLength={100} />
                 </Field>
-                <div className="form-grid">
-                  <Field label="Subject code">
-                    <input name="code" required maxLength={20} />
-                  </Field>
-                  <Field label="Instructor">
-                    <input name="instructor" required />
-                  </Field>
-                </div>
                 <Field label="Description">
                   <textarea name="description" rows={3} />
                 </Field>
@@ -233,6 +236,15 @@ export default function Classes() {
 }
 export function ClassWorkspace() {
   const { id, tab = "overview" } = useParams();
+  const { data, online } = useApp();
+  if (online && id && !data.classes.some((item) => item.id === id)) {
+    return <OnlineClass key={id} id={id} tab={tab} />;
+  }
+  return <PrivateClassWorkspace />;
+}
+
+function PrivateClassWorkspace() {
+  const { id, tab = "overview" } = useParams();
   const { data, update, toast, editTask, online } = useApp();
   const [announce, setAnnounce] = useState(false);
   const [manage, setManage] = useState(false);
@@ -262,6 +274,7 @@ export function ClassWorkspace() {
     "notes",
     "announcements",
     "members",
+    "leaderboard",
   ];
   async function copy() {
     try {
@@ -279,7 +292,7 @@ export function ClassWorkspace() {
         My classes / {c.code}
       </Link>
       <PageHeading title={c.name} description={`${c.code} · ${c.instructor}`}>
-        <Badge tone={c.color}>{c.role}</Badge>
+        <Badge tone={c.color}>{c.role === "Owner" ? "Admin" : c.role}</Badge>
         {c.role === "Owner" && (
           <button className="btn" onClick={() => setManage(true)}>
             <Icon icon={Settings} />
@@ -593,6 +606,49 @@ export function ClassWorkspace() {
               )}
             </div>
           ))}
+        </section>
+      )}
+      {tab === "leaderboard" && (
+        <section className="panel panel-padding">
+          <SectionHeading title="Class leaderboard" />
+          <p className="helper">
+            {online
+              ? "Only you have access to this private workspace class."
+              : "Class rankings include sample classmates in demo mode."}
+          </p>
+          <ol className="class-rankings">
+            {[
+              ...members.map((member) => ({
+                id: member.id,
+                name: member.name,
+                points: member.points,
+              })),
+              ...(data.settings.leaderboard
+                ? [
+                    {
+                      id: "me",
+                      name: `${data.profile.name} (you)`,
+                      points:
+                        tasks.filter(
+                          (task) =>
+                            task.status === "Completed" &&
+                            task.completedAt &&
+                            task.completedAt <= task.due,
+                        ).length * 10,
+                    },
+                  ]
+                : []),
+            ]
+              .sort((a, b) => b.points - a.points)
+              .map((member, index) => (
+                <li className="class-request-row" key={member.id}>
+                  <span>
+                    {index + 1}. {member.name}
+                  </span>
+                  <Badge tone="indigo">{member.points} pts</Badge>
+                </li>
+              ))}
+          </ol>
         </section>
       )}
       {!tabs.includes(tab) && (

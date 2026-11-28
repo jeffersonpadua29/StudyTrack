@@ -51,7 +51,15 @@ Without Firebase configuration, the app opens a browser-local demo. Choose **Stu
 
 4. Restart Vite, sign in, and create a task. Edit it, reload, and confirm the edit persists, then delete it and reload again. Sign in from another browser with the same account to verify sync. A second account should have its own workspace. The initial Firebase sign-in creates a row in `firebase_student_workspaces` when the app connects to Supabase. Browser demo data and any older Supabase Auth workspaces require a separate migration if you want to move them.
 
-## 3. Enable the AI tutor
+## 3. Enable shared classes
+
+After applying the shared classes migration, deploy the class service with `supabase functions deploy study-classes`. The Firebase project setting used by the workspace function also applies here.
+
+In **My classes**, create a class with a name and optional description. The creator is the admin and can copy the generated invitation code. A second student can choose **Join class**, enter that code, and wait for approval. The admin reviews requests in **Members**. Approved students can refresh **My classes** to see the class. The opt-in **Leaderboard** tab ranks on-time first completions for the current week within that class.
+
+Classes previously created as private workspace records remain available in **Private workspace classes**. New shared classes use the approval flow.
+
+## 4. Enable the AI tutor
 
 Set `OPENAI_API_KEY` under **Supabase → Edge Functions → Secrets**. Optionally set `OPENAI_MODEL` to a model that supports structured outputs, then run `supabase functions deploy study-tutor`. Try an explanation or quiz from **Student support**. Keep the OpenAI key and Supabase service-role key on the server.
 
@@ -59,7 +67,7 @@ For static hosting, build with the public Vite environment variables set, serve 
 
 ## Data and feature behavior
 
-- Firebase handles sign-in. Supabase Edge Functions verify Firebase ID tokens and use the verified project and user IDs to scope database operations. Postgres row-level security is enabled and direct browser roles have no access to the Firebase workspace tables. Task, note, class, and study-session edits persist in one versioned JSON document per account. Two tabs editing the same version generate a sync conflict instead of silently overwriting changes. Account workspaces start fresh. Browser demo data stays in the browser. Live class invitations, shared class membership, and shared leaderboards are outside this private workspace implementation.
+- Firebase handles sign-in. Supabase Edge Functions verify Firebase ID tokens and use the verified project and user IDs to scope database operations. Postgres row-level security is enabled and direct browser roles have no access to workspace or class tables. Personal tasks, notes, and study sessions persist in a versioned document per account. New shared classes, memberships, join requests, requirements, and per-student progress use their own Postgres tables.
 - The tutor explains lessons, summarizes notes, and generates practice quizzes in English or Filipino. It accepts pasted text, saved notes, and text extracted from PDF, TXT, or Markdown. Files are read locally. Only the text the student submits is sent to the tutor. PDFs must contain selectable text. Limits are 10 MB, 60 PDF pages, 30,000 characters per request, and 15 AI requests per account per UTC day.
 - Suggested study sessions fit around existing sessions, account study limits, preferred start time, and deadlines. Students can preview and save sessions to the existing planner, where they can edit or delete them.
 - Quiz progress reports scores by topic and marks topics below 70% after two attempts. Resource links lead to official providers, and students can search by category or keyword. Well-being check-ins suggest support options without saving responses. Companion name and character preferences are saved.

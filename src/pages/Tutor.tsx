@@ -1,6 +1,17 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  BookOpen,
+  ClipboardCheck,
+  Copy,
+  FileText,
+  NotebookPen,
+  Sparkles,
+  Upload,
+} from "lucide-react";
+import { Link } from "react-router-dom";
 import { useApp } from "../state/AppContext";
 import { dateKey } from "../lib/dates";
+import { selectNoteHighlights } from "../lib/noteHighlights";
 import {
   generateLesson,
   MAX_LESSON_LENGTH,
@@ -49,6 +60,12 @@ const sample = {
   },
 };
 
+const tools = [
+  { id: "explain", label: "Explain", icon: BookOpen },
+  { id: "summary", label: "Summarize", icon: FileText },
+  { id: "quiz", label: "Practice quiz", icon: ClipboardCheck },
+] as const;
+
 export default function Tutor() {
   const { data, online, update } = useApp();
   const [language, setLanguage] = useState<"en" | "fil">("en");
@@ -58,20 +75,48 @@ export default function Tutor() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [sourceName, setSourceName] = useState("");
   const [lesson, setLesson] = useState<
-    Lesson & { subject: string; language: "en" | "fil"; example: boolean }
+    Lesson & {
+      subject: string;
+      language: "en" | "fil";
+      mode: LessonMode;
+      origin: "ai" | "highlights" | "example";
+      title: string;
+      material: string;
+      highlights?: string[];
+    }
   >();
+  const [resultNotice, setResultNotice] = useState("");
+  const [savedNote, setSavedNote] = useState(false);
+  const resultHeading = useRef<HTMLHeadingElement>(null);
+  const materialField = useRef<HTMLTextAreaElement>(null);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [score, setScore] = useState<number>();
   const [gradeError, setGradeError] = useState("");
   const notes = data.notes.filter((note) => note.body.trim());
+  const activeTool = tools.find((tool) => tool.id === mode)!;
 
-  function loadText(source: string) {
+  useEffect(() => {
+    if (lesson) resultHeading.current?.focus();
+  }, [lesson]);
+
+  function showResult(next: NonNullable<typeof lesson>) {
+    setLesson(next);
+    setScore(undefined);
+    setAnswers({});
+    setGradeError("");
+    setSavedNote(false);
+    setResultNotice("");
+  }
+
+  function loadText(source: string, name: string) {
     if (!source.trim())
       throw new Error(
         "No selectable text was found. For scanned PDFs, paste the text or upload a text file.",
       );
     setText(source.trim().slice(0, MAX_LESSON_LENGTH));
+    setSourceName(name);
     setNotice(
       source.trim().length > MAX_LESSON_LENGTH
         ? "Only the first 30,000 characters were added. You can edit the text below."
@@ -86,14 +131,45 @@ export default function Tutor() {
       setError("Enter your question or notes and add a topic for quizzes.");
       return;
     }
-    setBusy("Generating study help…");
+    const context = {
+      subject: subject.trim(),
+      language,
+      mode,
+      material: text,
+      title: sourceName.replace(/\.(pdf|md|txt)$/i, "").trim(),
+    };
+    setNotice("");
+    if (!online && mode !== "summary") return;
+    setBusy(online ? "Generating study help…" : "Selecting key excerpts…");
     try {
-      const next = await generateLesson(mode, language, text);
-      setLesson({ ...next, subject: subject.trim(), language, example: false });
-      setScore(undefined);
-      setAnswers({});
-      setGradeError("");
+      if (online) {
+        const next = await generateLesson(mode, language, text);
+        showResult({ ...next, ...context, origin: "ai" });
+      } else {
+        const highlights = selectNoteHighlights(text);
+        showResult({
+          ...context,
+          origin: "highlights",
+          highlights,
+          answer: highlights.join("\n\n"),
+          questions: [],
+        });
+      }
     } catch (failure) {
+      if (mode === "summary") {
+        const highlights = selectNoteHighlights(text);
+        showResult({
+          ...context,
+          origin: "highlights",
+          highlights,
+          answer: highlights.join("\n\n"),
+          questions: [],
+        });
+        setResultNotice(
+          "AI is unavailable. These key excerpts were selected on your device.",
+        );
+        return;
+      }
       setError(
         failure instanceof Error
           ? failure.message
@@ -102,6 +178,28 @@ export default function Tutor() {
     } finally {
       setBusy("");
     }
+  }
+
+  function saveNote() {
+    if (!lesson?.answer || savedNote) return;
+    const label =
+      lesson.mode === "summary" ? "Study summary" : "Lesson explanation";
+    const note = {
+      id: crypto.randomUUID(),
+      title: (lesson.title ? `${label} · ${lesson.title}` : label).slice(
+        0,
+        120,
+      ),
+      body: lesson.answer,
+      subject: lesson.subject || "Study help",
+      tags: lesson.origin === "highlights" ? "highlights" : "tutor",
+      link: "",
+      author: data.profile.name,
+      date: dateKey(),
+    };
+    update((prev) => ({ ...prev, notes: [note, ...prev.notes] }));
+    setSavedNote(true);
+    setResultNotice("");
   }
 
   function grade(event: FormEvent<HTMLFormElement>) {
@@ -120,7 +218,7 @@ export default function Tutor() {
     ).length;
     setScore(correct);
     setGradeError("");
-    if (!lesson.example || !online) {
+    if (lesson.origin !== "example" || !online) {
       const result = {
         id: crypto.randomUUID(),
         subject: lesson.subject,
@@ -137,47 +235,63 @@ export default function Tutor() {
 
   const filipino = lesson?.language === "fil";
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <section className="panel student-tool form">
-        <h2>AI tutor</h2>
+    <div className="tutor-workspace">
+      <section className="panel student-tool form tutor-editor">
+        <header className="tutor-panel-heading">
+          <span className="tutor-symbol">
+            <Sparkles size={22} aria-hidden="true" />
+          </span>
+          <div>
+            <h2>AI tutor</h2>
+            <p className="helper">
+              Ask a question or start with your own notes.
+            </p>
+          </div>
+        </header>
         {!online && (
           <p className="helper">
-            Try the example below. An online account is required to generate
-            answers from your own material.
+            Try the example or summarize your notes on this device. An online
+            account is required for AI.
           </p>
         )}
         <form className="form" onSubmit={submit}>
           <fieldset disabled={Boolean(busy)} className="form">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label>
-                What do you need?
-                <select
-                  value={mode}
-                  onChange={(e) => setMode(e.target.value as LessonMode)}
-                >
-                  <option value="explain">Explain a lesson</option>
-                  <option value="summary">Summarize notes</option>
-                  <option value="quiz">Make a practice quiz</option>
-                </select>
-              </label>
-              <label>
-                Response language
-                <select
-                  value={language}
-                  onChange={(e) =>
-                    setLanguage(e.target.value as typeof language)
-                  }
-                >
-                  <option value="en">English</option>
-                  <option value="fil">Filipino</option>
-                </select>
-              </label>
-            </div>
-            <details>
-              <summary>Add notes or a PDF</summary>
+            <fieldset className="tutor-modes">
+              <legend>What would you like to do?</legend>
+              <div>
+                {tools.map(({ id, label, icon: ModeIcon }) => (
+                  <label className="tutor-mode" key={id}>
+                    <input
+                      type="radio"
+                      name="tutor-mode"
+                      checked={id === mode}
+                      onChange={() => {
+                        setMode(id);
+                        setError("");
+                      }}
+                    />
+                    <ModeIcon size={16} aria-hidden="true" /> {label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <label>
+              Response language
+              <select
+                value={language}
+                onChange={(e) => setLanguage(e.target.value as typeof language)}
+              >
+                <option value="en">English</option>
+                <option value="fil">Filipino</option>
+              </select>
+            </label>
+            <details className="tutor-attachment">
+              <summary>
+                <Upload size={17} aria-hidden="true" /> Add notes or a file
+              </summary>
               <div className="form">
                 <label>
-                  Upload PDF, TXT, or Markdown
+                  PDF, TXT, or Markdown (up to 10 MB)
                   <input
                     type="file"
                     accept=".pdf,.txt,.md"
@@ -189,7 +303,12 @@ export default function Tutor() {
                       setError("");
                       setNotice("");
                       try {
-                        loadText(await readLessonFile(file));
+                        loadText(await readLessonFile(file), file.name);
+                        setSubject(
+                          file.name
+                            .replace(/\.(pdf|txt|md)$/i, "")
+                            .slice(0, 60),
+                        );
                       } catch (failure) {
                         setError(
                           failure instanceof Error
@@ -213,7 +332,7 @@ export default function Tutor() {
                         );
                         if (note) {
                           setError("");
-                          loadText(note.body);
+                          loadText(note.body, note.title);
                           setSubject(note.subject.slice(0, 60));
                         }
                       }}
@@ -229,19 +348,37 @@ export default function Tutor() {
                 )}
               </div>
             </details>
+            {sourceName && (
+              <p className="tutor-source">
+                <FileText size={15} aria-hidden="true" />{" "}
+                <span>{sourceName}</span>
+              </p>
+            )}
             <label>
               {mode === "explain" ? "Question or lesson" : "Study material"}
               <textarea
                 required
-                rows={7}
+                ref={materialField}
+                rows={8}
                 maxLength={MAX_LESSON_LENGTH}
                 value={text}
                 onChange={(e) => {
                   setText(e.target.value);
                   setNotice("");
+                  setError("");
+                  if (!e.target.value) setSourceName("");
                 }}
+                placeholder={
+                  mode === "explain"
+                    ? "What would you like explained?"
+                    : "Paste your notes, or add a file above."
+                }
               />
             </label>
+            <p className="tutor-count">
+              {text.length.toLocaleString()} /{" "}
+              {MAX_LESSON_LENGTH.toLocaleString()} characters
+            </p>
             {mode === "quiz" && (
               <label>
                 Topic to track
@@ -255,17 +392,17 @@ export default function Tutor() {
             )}
             {online && (
               <p className="helper">
-                The text above is sent to the AI provider. Remove personal or
-                sensitive details first.
+                AI requests send your text to the provider. Remove personal
+                details before submitting.
               </p>
             )}
-            {online && (
-              <button className="btn primary w-fit">
-                {mode === "quiz"
-                  ? "Create quiz"
-                  : mode === "summary"
-                    ? "Summarize"
-                    : "Ask tutor"}
+            {(online || mode === "summary") && (
+              <button className="btn primary w-fit" type="submit">
+                {mode === "explain"
+                  ? "Ask tutor"
+                  : online
+                    ? activeTool.label
+                    : "Find key excerpts"}
               </button>
             )}
             {!online && (
@@ -273,17 +410,17 @@ export default function Tutor() {
                 className="btn primary w-fit"
                 type="button"
                 onClick={() => {
-                  setLesson({
+                  showResult({
                     answer: mode === "quiz" ? "" : sample[language].answer,
                     questions:
                       mode === "quiz" ? sample[language].questions : [],
                     language,
                     subject: "Photosynthesis (example)",
-                    example: true,
+                    title: "Photosynthesis",
+                    mode,
+                    material: "",
+                    origin: "example",
                   });
-                  setScore(undefined);
-                  setAnswers({});
-                  setGradeError("");
                 }}
               >
                 Try a photosynthesis example
@@ -300,81 +437,165 @@ export default function Tutor() {
         )}
       </section>
       <section
-        className="panel student-tool form self-start"
+        className="panel student-tool form tutor-results"
         lang={filipino ? "fil" : "en"}
       >
-        <h2>{filipino ? "Gabay sa pag-aaral" : "Study help"}</h2>
-        {!lesson && (
-          <p className="helper">
-            Your explanation, summary, or quiz will appear here.
+        <header className="tutor-panel-heading">
+          <span className="tutor-symbol mint">
+            <NotebookPen size={22} aria-hidden="true" />
+          </span>
+          <div>
+            <h2 ref={resultHeading} tabIndex={-1}>
+              {lesson?.origin === "highlights"
+                ? "Key excerpts"
+                : lesson?.questions.length
+                  ? filipino
+                    ? "Pagsasanay"
+                    : "Practice quiz"
+                  : filipino
+                    ? "Gabay sa pag-aaral"
+                    : "Study help"}
+            </h2>
+            {lesson?.title && <p className="helper">{lesson.title}</p>}
+          </div>
+        </header>
+        {resultNotice && (
+          <p className="tutor-result-notice" role="status">
+            {resultNotice}
           </p>
         )}
-        <div aria-live="polite">
-          {lesson?.example && (
-            <p className="helper">
-              {filipino
-                ? "Halimbawa tungkol sa potosintesis"
-                : "Photosynthesis example"}
+        {!lesson && (
+          <div className="tutor-empty">
+            <BookOpen size={30} aria-hidden="true" />
+            <p>
+              {busy
+                ? busy
+                : "Your explanation, summary, or quiz will appear here."}
             </p>
-          )}
-          {lesson?.answer && <p className="student-output">{lesson.answer}</p>}
-          {lesson && lesson.questions.length > 0 && (
-            <form className="form" onSubmit={grade}>
-              {lesson.questions.map((question, index) => (
-                <fieldset
-                  key={index}
-                  className="form"
-                  disabled={score !== undefined}
+          </div>
+        )}
+        {lesson && (
+          <div className="tutor-result-body">
+            {lesson.origin === "example" && (
+              <p className="helper">
+                {filipino
+                  ? "Halimbawa tungkol sa potosintesis"
+                  : "Photosynthesis example"}
+              </p>
+            )}
+            {lesson.highlights ? (
+              <ul className="tutor-highlights">
+                {lesson.highlights.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            ) : (
+              lesson.answer && <p className="student-output">{lesson.answer}</p>
+            )}
+            {lesson.answer && lesson.origin !== "example" && (
+              <div className="tutor-result-actions">
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(lesson.answer);
+                      setResultNotice("Copied to your clipboard.");
+                    } catch {
+                      setResultNotice(
+                        "Copy is unavailable. Select the result text to copy it.",
+                      );
+                    }
+                  }}
                 >
-                  <legend className="font-semibold">
-                    {index + 1}. {question.question}
-                  </legend>
-                  {question.options.map((option, optionIndex) => (
-                    <label
-                      key={optionIndex}
-                      className="flex min-h-11 items-center gap-2"
-                    >
-                      <input
-                        type="radio"
-                        name={`question-${index}`}
-                        checked={answers[index] === optionIndex}
-                        onChange={() =>
-                          setAnswers((prev) => ({
-                            ...prev,
-                            [index]: optionIndex,
-                          }))
-                        }
-                      />
-                      {option}
-                    </label>
-                  ))}
-                  {score !== undefined && (
-                    <p className="helper">
-                      {filipino ? "Tamang sagot" : "Correct answer"} ·{" "}
-                      {question.options[question.correct]}.{" "}
-                      {question.explanation}
-                    </p>
-                  )}
-                </fieldset>
-              ))}
-              {gradeError && (
-                <p className="error" role="alert">
-                  {gradeError}
-                </p>
-              )}
-              {score === undefined ? (
-                <button className="btn primary w-fit">
-                  {filipino ? "Suriin ang mga sagot" : "Check answers"}
+                  <Copy size={16} aria-hidden="true" /> Copy
                 </button>
-              ) : (
-                <strong role="status">
-                  {filipino ? "Iskor" : "Score"} · {score}/
-                  {lesson.questions.length}
-                </strong>
-              )}
-            </form>
-          )}
-        </div>
+                {savedNote ? (
+                  <Link className="btn" to="/notes">
+                    Open saved note
+                  </Link>
+                ) : (
+                  <button type="button" className="btn" onClick={saveNote}>
+                    <NotebookPen size={16} aria-hidden="true" /> Save to notes
+                  </button>
+                )}
+                {online && lesson.mode === "summary" && (
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={Boolean(busy)}
+                    onClick={() => {
+                      setMode("quiz");
+                      setText(lesson.material);
+                      setSourceName(lesson.title);
+                      setSubject((lesson.subject || lesson.title).slice(0, 60));
+                      setError("");
+                      materialField.current?.focus();
+                    }}
+                  >
+                    Make a quiz from this material
+                  </button>
+                )}
+              </div>
+            )}
+            {lesson && lesson.questions.length > 0 && (
+              <form className="form" onSubmit={grade}>
+                {lesson.questions.map((question, index) => (
+                  <fieldset
+                    key={index}
+                    className="form tutor-question"
+                    disabled={score !== undefined}
+                  >
+                    <legend className="font-semibold">
+                      {index + 1}. {question.question}
+                    </legend>
+                    {question.options.map((option, optionIndex) => (
+                      <label
+                        key={optionIndex}
+                        className="flex min-h-11 items-center gap-2"
+                      >
+                        <input
+                          type="radio"
+                          name={`question-${index}`}
+                          checked={answers[index] === optionIndex}
+                          onChange={() =>
+                            setAnswers((prev) => ({
+                              ...prev,
+                              [index]: optionIndex,
+                            }))
+                          }
+                        />
+                        {option}
+                      </label>
+                    ))}
+                    {score !== undefined && (
+                      <p className="helper">
+                        {filipino ? "Tamang sagot" : "Correct answer"} ·{" "}
+                        {question.options[question.correct]}.{" "}
+                        {question.explanation}
+                      </p>
+                    )}
+                  </fieldset>
+                ))}
+                {gradeError && (
+                  <p className="error" role="alert">
+                    {gradeError}
+                  </p>
+                )}
+                {score === undefined ? (
+                  <button className="btn primary w-fit">
+                    {filipino ? "Suriin ang mga sagot" : "Check answers"}
+                  </button>
+                ) : (
+                  <strong className="tutor-result-notice" role="status">
+                    {filipino ? "Iskor" : "Score"} · {score}/
+                    {lesson.questions.length}
+                  </strong>
+                )}
+              </form>
+            )}
+          </div>
+        )}
       </section>
     </div>
   );

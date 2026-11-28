@@ -16,6 +16,15 @@ export const cloud =
       })
     : null;
 
+export class AccountFunctionError extends Error {
+  constructor(
+    message: string,
+    public readonly status?: number,
+  ) {
+    super(message);
+  }
+}
+
 export async function invokeAccountFunction<T>(
   name: string,
   body?: object,
@@ -36,9 +45,10 @@ export async function invokeAccountFunction<T>(
       response instanceof Response
         ? await response.json().catch(() => null)
         : null;
-    throw new Error(
+    throw new AccountFunctionError(
       detail?.error ||
         "The online service could not be reached. Please try again.",
+      response instanceof Response ? response.status : undefined,
     );
   }
   if (!data) throw new Error("The online service returned an empty response.");

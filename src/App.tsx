@@ -9,7 +9,7 @@ import Classes, { ClassWorkspace } from "./pages/Classes";
 import Notes from "./pages/Notes";
 import Planner from "./pages/Planner";
 import StudentSupport from "./pages/StudentSupport";
-import { Leaderboard, Notifications } from "./pages/Community";
+import { Notifications } from "./pages/Community";
 import { Auth, Profile, Settings } from "./pages/Account";
 export default function App() {
   const { data, taskEditor, online } = useApp();
@@ -52,7 +52,10 @@ export default function App() {
           <Route path="classes/:id/:tab" element={<ClassWorkspace />} />
           <Route path="notes" element={<Notes />} />
           <Route path="notifications" element={<Notifications />} />
-          <Route path="leaderboard" element={<Leaderboard />} />
+          <Route
+            path="leaderboard"
+            element={<Navigate to="/classes" replace />}
+          />
           <Route path="profile" element={<Profile />} />
           <Route path="settings" element={<Settings />} />
           <Route

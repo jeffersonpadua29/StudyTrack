@@ -13,7 +13,6 @@ import {
   Users,
   NotebookPen,
   Bell,
-  Trophy,
   Settings,
   UserRound,
   PanelLeftClose,
@@ -44,7 +43,6 @@ const groups = [
       { to: "/notes", label: "Shared notes", icon: NotebookPen },
       { to: "/support", label: "Student support", icon: GraduationCap },
       { to: "/notifications", label: "Notifications", icon: Bell },
-      { to: "/leaderboard", label: "Leaderboard", icon: Trophy },
     ],
   },
 ];

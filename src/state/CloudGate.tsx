@@ -92,14 +92,14 @@ function FirebaseLogin() {
 
   return (
     <div className="auth-page">
-      <aside className="auth-story">
-        <BrandLogo />
-        <div>
+      <aside className="auth-story auth-story--account">
+        <div className="auth-story-copy">
           <h2>Keep your studies in one place.</h2>
           <p>
             Plan your work, revisit lessons, and find support when you need it.
           </p>
         </div>
+        <BrandLogo />
       </aside>
       <main className="auth-main">
         <section className="auth-form" aria-labelledby="account-heading">

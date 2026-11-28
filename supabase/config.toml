@@ -7,3 +7,7 @@ verify_jwt = false
 [functions.student-workspace]
 entrypoint = "./functions/student-workspace/index.js"
 verify_jwt = false
+
+[functions.study-classes]
+entrypoint = "./functions/study-classes/index.js"
+verify_jwt = false

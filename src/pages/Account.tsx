@@ -170,8 +170,8 @@ export function Settings() {
     },
     {
       key: "leaderboard" as const,
-      title: "Join the leaderboard",
-      desc: "Include your name and points in the demo rankings.",
+      title: "Join demo class leaderboards",
+      desc: "Include your name and points in demo class rankings.",
     },
   ];
   return (
@@ -189,29 +189,31 @@ export function Settings() {
               are unavailable.
             </p>
           </div>
-          {toggles.map((t) => (
-            <div className="setting-row" key={t.key}>
-              <div>
-                <strong id={`${t.key}-label`}>{t.title}</strong>
-                <p>{t.desc}</p>
+          {toggles
+            .filter((t) => !online || t.key !== "leaderboard")
+            .map((t) => (
+              <div className="setting-row" key={t.key}>
+                <div>
+                  <strong id={`${t.key}-label`}>{t.title}</strong>
+                  <p>{t.desc}</p>
+                </div>
+                <button
+                  role="switch"
+                  aria-checked={data.settings[t.key]}
+                  aria-labelledby={`${t.key}-label`}
+                  className={`switch ${data.settings[t.key] ? "on" : ""}`}
+                  onClick={() => {
+                    update((d) => ({
+                      ...d,
+                      settings: { ...d.settings, [t.key]: !d.settings[t.key] },
+                    }));
+                    toast("Preference saved.");
+                  }}
+                >
+                  <span />
+                </button>
               </div>
-              <button
-                role="switch"
-                aria-checked={data.settings[t.key]}
-                aria-labelledby={`${t.key}-label`}
-                className={`switch ${data.settings[t.key] ? "on" : ""}`}
-                onClick={() => {
-                  update((d) => ({
-                    ...d,
-                    settings: { ...d.settings, [t.key]: !d.settings[t.key] },
-                  }));
-                  toast("Preference saved.");
-                }}
-              >
-                <span />
-              </button>
-            </div>
-          ))}
+            ))}
           <div className="setting-row">
             <div>
               <strong>Daily study capacity</strong>

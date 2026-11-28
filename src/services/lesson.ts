@@ -1,4 +1,4 @@
-import { invokeAccountFunction } from "./cloud";
+import { AccountFunctionError, invokeAccountFunction } from "./cloud";
 
 export const MAX_LESSON_LENGTH = 30_000;
 export type QuizQuestion = {
@@ -15,11 +15,19 @@ export async function generateLesson(
   language: "en" | "fil",
   text: string,
 ): Promise<Lesson> {
-  const data = await invokeAccountFunction<Lesson>("study-tutor", {
-    mode,
-    language,
-    text,
-  });
+  let data: Lesson;
+  try {
+    data = await invokeAccountFunction<Lesson>("study-tutor", {
+      mode,
+      language,
+      text,
+    });
+  } catch (error) {
+    if (error instanceof AccountFunctionError && error.status === 404) {
+      throw new Error("The AI tutor has not been deployed yet.");
+    }
+    throw error;
+  }
   if (!data?.answer && !data?.questions?.length)
     throw new Error("The tutor returned an empty response.");
   return data;

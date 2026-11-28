@@ -1,9 +1,10 @@
 import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { classAction, type ClassDirectory } from "../services/classes";
 import {
   ArrowUpRight,
   BookOpen,
   CalendarDays,
-  CheckCircle2,
   Clock3,
   GraduationCap,
   Megaphone,
@@ -51,7 +52,41 @@ const shortcuts = [
 ];
 
 export default function Dashboard() {
-  const { data } = useApp();
+  const { data, online } = useApp();
+  const [sharedClasses, setSharedClasses] =
+    useState<ClassDirectory["classes"]>();
+  useEffect(() => {
+    if (!online) return;
+    let active = true;
+    classAction<ClassDirectory>("list").then(
+      (result) => {
+        if (active) setSharedClasses(result.classes);
+      },
+      () => {},
+    );
+    return () => {
+      active = false;
+    };
+  }, [online]);
+
+  const classCards = [
+    ...(sharedClasses ?? []).map((item) => ({
+      ...item,
+      color: "indigo",
+      code: item.role === "Owner" ? "Admin" : item.role,
+    })),
+    ...data.classes.map((item) => {
+      const requirements = data.tasks.filter(
+        (task) => task.classId === item.id,
+      );
+      return {
+        ...item,
+        requirements: requirements.length,
+        completed: requirements.filter((task) => task.status === "Completed")
+          .length,
+      };
+    }),
+  ];
   const now = new Date();
   const today = dateKey(now);
   const completed = data.tasks.filter((task) => task.status === "Completed");
@@ -178,15 +213,9 @@ export default function Dashboard() {
               to="/classes"
               action="View classes"
             />
-            {data.classes.length > 0 ? (
+            {classCards.length > 0 ? (
               <div className="overview-class-list">
-                {data.classes.map((classroom) => {
-                  const requirements = data.tasks.filter(
-                    (task) => task.classId === classroom.id,
-                  );
-                  const done = requirements.filter(
-                    (task) => task.status === "Completed",
-                  ).length;
+                {classCards.map((classroom) => {
                   return (
                     <Link
                       to={`/classes/${classroom.id}`}
@@ -207,14 +236,14 @@ export default function Dashboard() {
                       <div className="overview-class-body">
                         <h3>{classroom.name}</h3>
                         <p>
-                          {requirements.length
-                            ? `${done} of ${requirements.length} requirements done`
+                          {classroom.requirements
+                            ? `${classroom.completed} of ${classroom.requirements} requirements done`
                             : "No requirements yet"}
                         </p>
-                        {requirements.length > 0 && (
+                        {classroom.requirements > 0 && (
                           <progress
-                            max={requirements.length}
-                            value={done}
+                            max={classroom.requirements}
+                            value={classroom.completed}
                             aria-label={`${classroom.name} progress`}
                           />
                         )}
@@ -225,7 +254,10 @@ export default function Dashboard() {
               </div>
             ) : (
               <p className="panel overview-empty">
-                Create a class to see its requirements and your progress here.
+                <Link className="text-link" to="/classes">
+                  Open My classes
+                </Link>{" "}
+                to create a class or request to join one.
               </p>
             )}
           </section>
@@ -357,18 +389,6 @@ export default function Dashboard() {
               <p className="overview-empty">No announcements yet.</p>
             )}
           </section>
-          {data.settings.leaderboard && (
-            <Link className="overview-ranking" to="/leaderboard">
-              <span className="overview-icon lilac">
-                <Icon icon={CheckCircle2} size={20} />
-              </span>
-              <span>
-                <strong>Leaderboard</strong>
-                <small>View weekly participation</small>
-              </span>
-              <ArrowUpRight size={17} aria-hidden="true" />
-            </Link>
-          )}
         </div>
       </div>
     </div>

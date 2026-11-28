@@ -5,6 +5,20 @@ import { createSeed } from "../src/data/seed.ts";
 import { dateKey, isOverdue, offsetDate } from "../src/lib/dates.ts";
 import { loadDemo, saveDemo } from "../src/services/demoRepository.ts";
 import { suggestSessions } from "../src/lib/studyPlan.ts";
+import { selectNoteHighlights } from "../src/lib/noteHighlights.ts";
+
+test("on-device note highlights use the source text and remove duplicate lines", () => {
+  const lines = [
+    "Leisure is discretionary time available after obligations.",
+    "Recreation is an activity that people choose during leisure.",
+    "Leisure activities can take place indoors or outdoors.",
+  ];
+  assert.deepEqual(
+    selectNoteHighlights(`• ${lines[0]}\n\n${lines[1]}\n${lines.join("\n")}`),
+    lines,
+  );
+  assert.deepEqual(selectNoteHighlights(""), []);
+});
 
 test("prefilled shared requirements are inserted, edits do not duplicate them", () => {
   const data = createSeed();
