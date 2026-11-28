@@ -27,7 +27,7 @@ const routes = [
   ["/classes/web/announcements", "Publish announcement"],
   ["/classes/web/members", "Role for Jamie Lee"],
   ["/classes/web/leaderboard", "Class leaderboard"],
-  ["/notes", "Good ideas are even better"],
+  ["/notes", "Your private notes and saved tutor results"],
   ["/notifications", "Mark all as read"],
   ["/profile", "Save profile"],
   ["/settings", "Daily study capacity"],

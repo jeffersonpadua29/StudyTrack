@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { classAction, type ClassDirectory } from "../services/classes";
+import { useLiveUpdates } from "../lib/liveUpdates";
+import { useSharedWork } from "../state/useSharedWork";
 import {
   ArrowUpRight,
   BookOpen,
@@ -53,6 +55,7 @@ const shortcuts = [
 
 export default function Dashboard() {
   const { data, online } = useApp();
+  const shared = useSharedWork(online);
   const [sharedClasses, setSharedClasses] =
     useState<ClassDirectory["classes"]>();
   useEffect(() => {
@@ -68,6 +71,18 @@ export default function Dashboard() {
       active = false;
     };
   }, [online]);
+  useLiveUpdates(async () => {
+    try {
+      const { classes } = await classAction<ClassDirectory>("list");
+      setSharedClasses((previous) =>
+        JSON.stringify(previous) === JSON.stringify(classes)
+          ? previous
+          : classes,
+      );
+    } catch {
+      /* Keep the previous class cards if temporarily disconnected. */
+    }
+  }, online);
 
   const classCards = [
     ...(sharedClasses ?? []).map((item) => ({
@@ -89,6 +104,9 @@ export default function Dashboard() {
   ];
   const now = new Date();
   const today = dateKey(now);
+  const upcomingShared = shared
+    .filter((item) => item.status !== "Completed")
+    .slice(0, 3);
   const completed = data.tasks.filter((task) => task.status === "Completed");
   const pending = data.tasks.filter((task) => task.status !== "Completed");
   const overdue = pending.filter(isOverdue).length;
@@ -207,6 +225,31 @@ export default function Dashboard() {
               <p className="overview-empty">No open tasks with deadlines.</p>
             )}
           </section>
+          {upcomingShared.length > 0 && (
+            <section className="panel overview-panel">
+              <SectionHeading
+                title="Class work due"
+                to="/tasks"
+                action="Open My Work"
+              />
+              {upcomingShared.map((item) => (
+                <Link
+                  className="shared-work-row"
+                  key={item.id}
+                  to={`/classes/${item.classId}/shared-tasks#requirement-${item.id}`}
+                >
+                  <span>
+                    <strong>{item.title}</strong>
+                    <small>{item.className}</small>
+                  </span>
+                  <time dateTime={item.due}>
+                    {displayDate(item.due)}
+                    {isOverdue(item) ? " · Overdue" : ""}
+                  </time>
+                </Link>
+              ))}
+            </section>
+          )}
           <section className="overview-classes">
             <SectionHeading
               title="Your classes"

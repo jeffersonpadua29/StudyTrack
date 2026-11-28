@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { useSharedWork } from "../state/useSharedWork";
+import type { Task } from "../types";
 import { LayoutGrid, List, SlidersHorizontal } from "lucide-react";
 import { useApp } from "../state/AppContext";
 import {
@@ -14,14 +16,33 @@ import {
 } from "../components/ui";
 import { isOverdue, dueLabel } from "../lib/dates";
 export default function Tasks() {
-  const { data, editTask } = useApp();
+  const { data, editTask, online } = useApp();
+  const shared = useSharedWork(online);
+  const work: (Task & { shared?: boolean })[] = [
+    ...data.tasks,
+    ...shared.map((item) => ({
+      ...item,
+      subject: item.className,
+      priority: item.priority ?? "Medium",
+      type: item.kind,
+      hours: 0,
+      subtasks: [],
+      shared: true,
+    })),
+  ];
   const [params, setParams] = useSearchParams();
   const q = params.get("q") || "";
   const [subject, setSubject] = useState("All subjects");
   const [sort, setSort] = useState("Deadline");
   const [view, setView] = useState("list");
+  const [space, setSpace] = useState("all");
   const status = params.get("status") || "All tasks";
-  const filtered = data.tasks
+  const scoped = work.filter(
+    (item) =>
+      space === "all" ||
+      (space === "personal" ? !item.classId : space === item.classId),
+  );
+  const filtered = scoped
     .filter(
       (t) =>
         (!q ||
@@ -43,8 +64,8 @@ export default function Tasks() {
   return (
     <>
       <PageHeading
-        title="My tasks"
-        description="Big goals start with small, manageable steps."
+        title="My Work"
+        description="Big goals start with small steps. See your personal tasks and class requirements together."
       >
         <AddTaskButton />
       </PageHeading>
@@ -66,7 +87,7 @@ export default function Tasks() {
               {s}
               <span>
                 {
-                  data.tasks.filter(
+                  scoped.filter(
                     (t) =>
                       s === "All tasks" ||
                       (s === "Overdue" ? isOverdue(t) : t.status === s),
@@ -94,12 +115,31 @@ export default function Tasks() {
         />
         <div className="toolbar-right">
           <select
+            aria-label="Filter by class or personal work"
+            value={space}
+            onChange={(e) => setSpace(e.target.value)}
+          >
+            <option value="all">All workspaces</option>
+            <option value="personal">Personal tasks</option>
+            {[
+              ...new Map(
+                work.flatMap((item) =>
+                  item.classId ? [[item.classId, item.subject] as const] : [],
+                ),
+              ),
+            ].map(([id, label]) => (
+              <option value={id} key={id}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <select
             aria-label="Filter by subject"
             value={subject}
             onChange={(e) => setSubject(e.target.value)}
           >
             <option>All subjects</option>
-            {[...new Set(data.tasks.map((t) => t.subject))].map((s) => (
+            {[...new Set(work.map((t) => t.subject))].map((s) => (
               <option key={s}>{s}</option>
             ))}
           </select>
@@ -145,42 +185,50 @@ export default function Tasks() {
                 <span>Due date</span>
                 <span>Estimate</span>
               </div>
-              {filtered.map((t) => (
-                <TaskRow key={t.id} task={t} />
-              ))}
+              {filtered.map((t) =>
+                t.shared ? (
+                  <SharedTaskLink key={t.id} task={t} />
+                ) : (
+                  <TaskRow key={t.id} task={t} />
+                ),
+              )}
             </>
           ) : (
-            filtered.map((t) => (
-              <button
-                className="task-card"
-                key={t.id}
-                onClick={() => editTask(t)}
-              >
-                <div>
-                  <Badge tone={t.priority === "High" ? "rose" : "neutral"}>
-                    {t.priority} priority
-                  </Badge>
-                  <Badge
-                    tone={
-                      t.status === "Completed"
-                        ? "teal"
-                        : isOverdue(t)
-                          ? "rose"
-                          : "indigo"
-                    }
-                  >
-                    {isOverdue(t) ? "Overdue" : t.status}
-                  </Badge>
-                </div>
-                <h3>{t.title}</h3>
-                <Subject name={t.subject} />
-                <p>{t.description}</p>
-                <footer>
-                  <span>{dueLabel(t.due)}</span>
-                  <span>{t.hours}h estimated</span>
-                </footer>
-              </button>
-            ))
+            filtered.map((t) =>
+              t.shared ? (
+                <SharedTaskLink key={t.id} task={t} card />
+              ) : (
+                <button
+                  className="task-card"
+                  key={t.id}
+                  onClick={() => editTask(t)}
+                >
+                  <div>
+                    <Badge tone={t.priority === "High" ? "rose" : "neutral"}>
+                      {t.priority} priority
+                    </Badge>
+                    <Badge
+                      tone={
+                        t.status === "Completed"
+                          ? "teal"
+                          : isOverdue(t)
+                            ? "rose"
+                            : "indigo"
+                      }
+                    >
+                      {isOverdue(t) ? "Overdue" : t.status}
+                    </Badge>
+                  </div>
+                  <h3>{t.title}</h3>
+                  <Subject name={t.subject} />
+                  <p>{t.description}</p>
+                  <footer>
+                    <span>{dueLabel(t.due)}</span>
+                    <span>{t.hours}h estimated</span>
+                  </footer>
+                </button>
+              ),
+            )
           )}
         </div>
       ) : (
@@ -195,5 +243,29 @@ export default function Tasks() {
         {filtered.length} {filtered.length === 1 ? "task" : "tasks"} shown
       </p>
     </>
+  );
+}
+
+function SharedTaskLink({
+  task,
+  card = false,
+}: {
+  task: Task;
+  card?: boolean;
+}) {
+  return (
+    <Link
+      className={card ? "task-card shared-work-card" : "shared-work-row"}
+      to={`/classes/${task.classId}/shared-tasks#requirement-${task.id}`}
+    >
+      <span>
+        <strong>{task.title}</strong>
+        <small>{task.subject} · Shared task</small>
+      </span>
+      <Badge tone={isOverdue(task) ? "rose" : "indigo"}>
+        {isOverdue(task) ? "Overdue" : task.status}
+      </Badge>
+      <span>{dueLabel(task.due)}</span>
+    </Link>
   );
 }

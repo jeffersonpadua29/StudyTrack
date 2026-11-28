@@ -59,6 +59,10 @@ In **My classes**, create a class with a name and optional description. The crea
 
 Classes previously created as private workspace records remain available in **Private workspace classes**. New shared classes use the approval flow.
 
+After applying the workspace expansion migration, approved members can post notes under **Shared notes** and admins can publish **Announcements**. **Class settings → Delete class** hides the class and disables its invitation code. The admin can restore it from **My classes → Deleted classes**.
+
+**Personal Space → My Work** includes approved class assignments. **My Notes** stays private and can publish a copy to a class. Visible class screens and work lists check for changes every six seconds. An idle personal workspace checks every ten seconds. Updates also resume when the tab becomes visible or the connection returns.
+
 ## 4. Enable the AI tutor
 
 Set `OPENAI_API_KEY` under **Supabase → Edge Functions → Secrets**. Optionally set `OPENAI_MODEL` to a model that supports structured outputs, then run `supabase functions deploy study-tutor`. Try an explanation or quiz from **Student support**. Keep the OpenAI key and Supabase service-role key on the server.
@@ -66,6 +70,8 @@ Set `OPENAI_API_KEY` under **Supabase → Edge Functions → Secrets**. Optional
 For static hosting, build with the public Vite environment variables set, serve `dist/` over HTTPS, and rewrite unknown application paths to `index.html`.
 
 ## Data and feature behavior
+
+- Deploy `study-profile` after the profile storage migration to enable 5 MB JPG, PNG, or WebP avatars and school/course suggestions. Avatar links can be viewed by anyone who has the URL. Typed school and course names save to the student's profile and enter the suggestion catalog as unapproved entries. The starting Philippine school catalog is a sample of institutions from the [CHED directory](https://heida.ched.gov.ph/hei-directory).
 
 - Firebase handles sign-in. Supabase Edge Functions verify Firebase ID tokens and use the verified project and user IDs to scope database operations. Postgres row-level security is enabled and direct browser roles have no access to workspace or class tables. Personal tasks, notes, and study sessions persist in a versioned document per account. New shared classes, memberships, join requests, requirements, and per-student progress use their own Postgres tables.
 - The tutor explains lessons, summarizes notes, and generates practice quizzes in English or Filipino. It accepts pasted text, saved notes, and text extracted from PDF, TXT, or Markdown. Files are read locally. Only the text the student submits is sent to the tutor. PDFs must contain selectable text. Limits are 10 MB, 60 PDF pages, 30,000 characters per request, and 15 AI requests per account per UTC day.

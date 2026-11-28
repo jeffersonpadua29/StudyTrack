@@ -11,8 +11,9 @@ import {
 import type { AppData, Task } from "../types";
 import { loadDemo, saveDemo } from "../services/demoRepository";
 import { dateKey } from "../lib/dates";
-import { saveWorkspace } from "../services/cloud";
+import { loadWorkspace, saveWorkspace } from "../services/cloud";
 import { signOutAccount } from "../services/firebase";
+import { useLiveUpdates } from "../lib/liveUpdates";
 interface Context {
   data: AppData;
   update: (fn: (prev: AppData) => AppData) => void;
@@ -43,10 +44,39 @@ export function AppProvider({
   const [saved, setSaved] = useState(initial.data);
   const revision = useRef(online?.revision || "");
   const inFlight = useRef(false);
+  const workspaceVersion = useRef(0);
+  const update = useCallback((fn: (prev: AppData) => AppData) => {
+    workspaceVersion.current++;
+    setData(fn);
+  }, []);
   const userId = online?.userId;
   const saving = Boolean(userId && data !== saved && !storageError);
   const [message, setMessage] = useState("");
   const [taskEditor, editTask] = useState<Task | "new" | null>(null);
+  useLiveUpdates(
+    async () => {
+      const version = workspaceVersion.current;
+      const initialRevision = revision.current;
+      try {
+        const snapshot = await loadWorkspace(userId!);
+        if (
+          version !== workspaceVersion.current ||
+          inFlight.current ||
+          initialRevision !== revision.current ||
+          initialRevision === snapshot.revision
+        )
+          return;
+        revision.current = snapshot.revision;
+        const next = { ...snapshot.data, signedIn: true };
+        setData(next);
+        setSaved(next);
+      } catch {
+        /* Keep the local view available while the connection recovers. */
+      }
+    },
+    !!userId && data === saved,
+    10000,
+  );
   useEffect(() => {
     if (userId) return;
     if (!saveDemo(data))
@@ -107,7 +137,7 @@ export function AppProvider({
   const value = useMemo(
     () => ({
       data,
-      update: setData,
+      update,
       toast,
       taskEditor,
       editTask,
@@ -117,7 +147,17 @@ export function AppProvider({
       retrySave,
       signOut,
     }),
-    [data, toast, taskEditor, storageError, userId, saving, retrySave, signOut],
+    [
+      data,
+      update,
+      toast,
+      taskEditor,
+      storageError,
+      userId,
+      saving,
+      retrySave,
+      signOut,
+    ],
   );
   return (
     <AppContext.Provider value={value}>

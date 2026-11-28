@@ -16,6 +16,7 @@ import { suggestSessions } from "../lib/studyPlan";
 import { sessionError } from "../lib/operations";
 import type { StudySession } from "../types";
 import Tutor from "./Tutor";
+import { useSharedWork } from "../state/useSharedWork";
 
 const sections = [
   { id: "tutor", label: "Tutor & quizzes", icon: BookOpen },
@@ -67,15 +68,18 @@ export default function StudentSupport() {
 }
 
 function StudyPlan() {
-  const { data, update, toast } = useApp();
+  const { data, update, toast, online } = useApp();
+  const shared = useSharedWork(online);
+  const tasks = [
+    ...data.tasks,
+    ...shared.map((item) => ({ ...item, subject: item.className })),
+  ];
   const [taskId, setTaskId] = useState("");
   const [preview, setPreview] = useState<StudySession[]>([]);
   const [notice, setNotice] = useState("");
-  const task = data.tasks.find(
-    (t) => t.id === taskId && t.status !== "Completed",
-  );
+  const task = tasks.find((t) => t.id === taskId && t.status !== "Completed");
   const due = task?.due && task.due >= dateKey() ? task.due : offsetDate(6);
-  const deadlines = data.tasks
+  const deadlines = tasks
     .filter((t) => t.status !== "Completed" && t.due)
     .sort((a, b) => a.due.localeCompare(b.due))
     .slice(0, 5);
@@ -155,7 +159,7 @@ function StudyPlan() {
             }}
           >
             <option value="">Choose my own goal</option>
-            {data.tasks
+            {tasks
               .filter((t) => t.status !== "Completed")
               .map((t) => (
                 <option key={t.id} value={t.id}>

@@ -14,14 +14,21 @@ import {
 } from "../components/ui";
 import type { Note } from "../types";
 import { dateKey, displayDate } from "../lib/dates";
+import { classAction, type ClassDirectory } from "../services/classes";
 export default function Notes({ classId }: { classId?: string }) {
-  const { data, update, toast } = useApp();
+  const { data, update, toast, online } = useApp();
   const [q, setQ] = useState("");
   const [subject, setSubject] = useState("All subjects");
   const [editor, setEditor] = useState<Note | "new" | null>(null);
   const [view, setView] = useState<Note | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const filtered = data.notes.filter(
+  const [sharing, setSharing] = useState<ClassDirectory["classes"]>();
+  const [shareBusy, setShareBusy] = useState(false);
+  const [shareError, setShareError] = useState("");
+  const notes = data.notes.filter((note) =>
+    classId ? note.classId === classId : !note.classId,
+  );
+  const filtered = notes.filter(
     (n) =>
       (!classId || n.classId === classId) &&
       (subject === "All subjects" || n.subject === subject) &&
@@ -41,7 +48,7 @@ export default function Notes({ classId }: { classId?: string }) {
       link: String(f.get("link")),
       author: data.profile.name,
       date: dateKey(),
-      classId: classId || data.classes.find((c) => c.name === subject)?.id,
+      classId,
     };
     if (!note.title || !note.body) return;
     update((d) => ({
@@ -56,8 +63,12 @@ export default function Notes({ classId }: { classId?: string }) {
   return (
     <>
       <PageHeading
-        title={classId ? "Class notes" : "Shared notes"}
-        description="Good ideas are even better when you share them."
+        title={classId ? "Class notes" : "My Notes"}
+        description={
+          classId
+            ? "Good ideas are even better when you share them."
+            : "Your private notes and saved tutor results."
+        }
       >
         <button className="btn primary" onClick={() => setEditor("new")}>
           <Icon icon={Plus} />
@@ -77,8 +88,10 @@ export default function Notes({ classId }: { classId?: string }) {
             onChange={(e) => setSubject(e.target.value)}
           >
             <option>All subjects</option>
-            {data.classes.map((c) => (
-              <option key={c.id}>{c.name}</option>
+            {[
+              ...new Set(notes.map((note) => note.subject).filter(Boolean)),
+            ].map((name) => (
+              <option key={name}>{name}</option>
             ))}
           </select>
         )}
@@ -92,6 +105,8 @@ export default function Notes({ classId }: { classId?: string }) {
               onClick={() => {
                 setView(n);
                 setDeleting(false);
+                setSharing(undefined);
+                setShareError("");
               }}
             >
               <h2>{n.title}</h2>
@@ -117,6 +132,8 @@ export default function Notes({ classId }: { classId?: string }) {
                 onClick={() => {
                   setView(n);
                   setDeleting(false);
+                  setSharing(undefined);
+                  setShareError("");
                 }}
               >
                 <Icon icon={ArrowUpRight} />
@@ -133,7 +150,13 @@ export default function Notes({ classId }: { classId?: string }) {
       )}
       {editor && (
         <Modal
-          title={current ? "Edit note" : "Share a note"}
+          title={
+            current
+              ? "Edit note"
+              : classId
+                ? "Share a note"
+                : "Create a private note"
+          }
           onClose={() => setEditor(null)}
         >
           <form className="form" onSubmit={save}>
@@ -147,19 +170,23 @@ export default function Notes({ classId }: { classId?: string }) {
               />
             </Field>
             <Field label="Subject">
-              <select
-                name="subject"
-                defaultValue={
-                  current?.subject ||
-                  data.classes.find((c) => c.id === classId)?.name
-                }
-              >
-                {data.classes
-                  .filter((c) => !classId || c.id === classId)
-                  .map((c) => (
-                    <option key={c.id}>{c.name}</option>
-                  ))}
-              </select>
+              {classId ? (
+                <input
+                  readOnly
+                  name="subject"
+                  value={
+                    data.classes.find((item) => item.id === classId)?.name ??
+                    current?.subject ??
+                    ""
+                  }
+                />
+              ) : (
+                <input
+                  name="subject"
+                  maxLength={100}
+                  defaultValue={current?.subject}
+                />
+              )}
             </Field>
             <Field label="Your notes">
               <textarea
@@ -194,14 +221,24 @@ export default function Notes({ classId }: { classId?: string }) {
                 Cancel
               </button>
               <button className="btn primary">
-                {current ? "Save changes" : "Publish note"}
+                {current
+                  ? "Save changes"
+                  : classId
+                    ? "Publish note"
+                    : "Save note"}
               </button>
             </div>
           </form>
         </Modal>
       )}
       {view && (
-        <Modal title={view.title} onClose={() => setView(null)} wide>
+        <Modal
+          title={view.title}
+          onClose={() => {
+            if (!shareBusy) setView(null);
+          }}
+          wide
+        >
           <div className="form">
             <Subject name={view.subject} />
             <p className="note-content">{view.body}</p>
@@ -217,10 +254,36 @@ export default function Notes({ classId }: { classId?: string }) {
               </a>
             )}
             <p className="helper">
-              Shared by {view.author} on {displayDate(view.date)}
+              {classId ? "Shared" : "Saved"} by {view.author} on{" "}
+              {displayDate(view.date)}
             </p>
             {view.author === data.profile.name && (
               <div className="modal-actions">
+                {online && !classId && !sharing && (
+                  <button
+                    className="btn"
+                    disabled={shareBusy}
+                    onClick={async () => {
+                      setShareBusy(true);
+                      setShareError("");
+                      try {
+                        setSharing(
+                          (await classAction<ClassDirectory>("list")).classes,
+                        );
+                      } catch (failure) {
+                        setShareError(
+                          failure instanceof Error
+                            ? failure.message
+                            : "Class list unavailable.",
+                        );
+                      } finally {
+                        setShareBusy(false);
+                      }
+                    }}
+                  >
+                    Share to a class
+                  </button>
+                )}
                 <button
                   className="btn danger"
                   onClick={() => setDeleting(true)}
@@ -239,6 +302,75 @@ export default function Notes({ classId }: { classId?: string }) {
                   Edit note
                 </button>
               </div>
+            )}
+            {sharing &&
+              (sharing.length ? (
+                <form
+                  className="form"
+                  onSubmit={async (event) => {
+                    event.preventDefault();
+                    const selected = String(
+                      new FormData(event.currentTarget).get("classId"),
+                    );
+                    if (!selected) return;
+                    setShareBusy(true);
+                    setShareError("");
+                    try {
+                      await classAction("savePost", {
+                        classId: selected,
+                        kind: "note",
+                        title: view.title,
+                        body: view.body,
+                        topic: view.subject,
+                        link: view.link,
+                      });
+                      setSharing(undefined);
+                      toast("A copy of your note was shared with the class.");
+                    } catch (failure) {
+                      setShareError(
+                        failure instanceof Error
+                          ? failure.message
+                          : "The note could not be shared.",
+                      );
+                    } finally {
+                      setShareBusy(false);
+                    }
+                  }}
+                >
+                  <Field
+                    label="Class"
+                    hint="Share a copy with approved members. Your private note stays in My Notes."
+                  >
+                    <select name="classId" required defaultValue="">
+                      <option value="">Choose a class</option>
+                      {sharing.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.name}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <div className="modal-actions">
+                    <button
+                      className="btn"
+                      type="button"
+                      disabled={shareBusy}
+                      onClick={() => setSharing(undefined)}
+                    >
+                      Cancel
+                    </button>
+                    <button className="btn primary" disabled={shareBusy}>
+                      Share note
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <p>No shared classes available yet.</p>
+              ))}
+            {shareError && (
+              <p className="error" role="alert">
+                {shareError}
+              </p>
             )}
             {deleting && (
               <div className="error">

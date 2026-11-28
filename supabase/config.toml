@@ -11,3 +11,7 @@ verify_jwt = false
 [functions.study-classes]
 entrypoint = "./functions/study-classes/index.js"
 verify_jwt = false
+
+[functions.study-profile]
+entrypoint = "./functions/study-profile/index.js"
+verify_jwt = false

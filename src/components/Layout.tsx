@@ -28,19 +28,22 @@ import { useApp } from "../state/AppContext";
 import { Avatar, Icon } from "./ui";
 import BrandLogo from "./BrandLogo";
 const groups = [
-  { label: "", items: [{ to: "/", label: "Overview", icon: LayoutDashboard }] },
   {
-    label: "My workspace",
+    label: "Personal Space",
     items: [
-      { to: "/tasks", label: "My tasks", icon: CheckSquare },
+      { to: "/", label: "Today", icon: LayoutDashboard },
+      { to: "/tasks", label: "My Work", icon: CheckSquare },
       { to: "/planner", label: "Study planner", icon: CalendarDays },
-      { to: "/classes", label: "My classes", icon: Users },
+      { to: "/notes", label: "My Notes", icon: NotebookPen },
     ],
+  },
+  {
+    label: "Shared Space",
+    items: [{ to: "/classes", label: "My classes", icon: Users }],
   },
   {
     label: "Study & activity",
     items: [
-      { to: "/notes", label: "Shared notes", icon: NotebookPen },
       { to: "/support", label: "Student support", icon: GraduationCap },
       { to: "/notifications", label: "Notifications", icon: Bell },
     ],
@@ -258,6 +261,20 @@ export default function Layout() {
             <Icon icon={ArrowUpRight} size={13} />
           </Link>
         </footer>
+        <nav className="mobile-workspaces" aria-label="Main workspaces">
+          <NavLink to="/" end>
+            <Icon icon={LayoutDashboard} />
+            Personal
+          </NavLink>
+          <NavLink to="/classes">
+            <Icon icon={Users} />
+            Classes
+          </NavLink>
+          <NavLink to="/support">
+            <Icon icon={GraduationCap} />
+            Support
+          </NavLink>
+        </nav>
       </div>
     </div>
   );

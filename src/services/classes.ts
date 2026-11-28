@@ -15,6 +15,7 @@ export type ClassSummary = {
 export type ClassDirectory = {
   classes: ClassSummary[];
   requests: { id: string; name: string; status: RequestStatus }[];
+  archived?: { id: string; name: string }[];
 };
 export type Requirement = {
   id: string;
@@ -23,6 +24,20 @@ export type Requirement = {
   due: string;
   kind: string;
   status: Status;
+  priority?: "High" | "Medium" | "Low";
+};
+export type SharedWork = Requirement & { classId: string; className: string };
+export type ClassPost = {
+  id: string;
+  title: string;
+  body: string;
+  topic: string;
+  link: string;
+  kind: "note" | "announcement";
+  pinned: boolean;
+  date: string;
+  author: string;
+  canEdit: boolean;
 };
 export type ClassDetails = {
   id: string;
@@ -33,6 +48,7 @@ export type ClassDetails = {
   code: string | null;
   members: { id: string; name: string; role: Role }[];
   requests: { id: string; name: string }[];
+  posts?: ClassPost[];
   requirements: Requirement[];
   leaderboard: { id: string; name: string; points: number; you: boolean }[];
 };

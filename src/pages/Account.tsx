@@ -1,14 +1,44 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, Check, Upload, LogOut, ShieldCheck } from "lucide-react";
 import { useApp } from "../state/AppContext";
 import { Avatar, Field, Modal, PageHeading } from "../components/ui";
 import { createSeed } from "../data/seed";
 import BrandLogo from "../components/BrandLogo";
+import ProfileSuggestion from "../components/ProfileSuggestion";
+import { invokeAccountFunction } from "../services/cloud";
+
+const AVATAR_LIMIT = 5 * 1024 * 1024;
+
+async function demoAvatar(file: File) {
+  const image = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(1, 512 / Math.max(image.width, image.height));
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("The photo could not be prepared.");
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/webp", 0.85);
+  } finally {
+    image.close();
+  }
+}
 export function Profile() {
-  const { data, update, toast } = useApp();
-  const [avatar, setAvatar] = useState(data.profile.avatar);
+  const { data, update, toast, online } = useApp();
+  const [photo, setPhoto] = useState<File | null>();
+  const [preview, setPreview] = useState("");
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const avatar = photo === null ? "" : photo ? preview : data.profile.avatar;
+
+  useEffect(() => {
+    if (!photo) return;
+    const url = URL.createObjectURL(photo);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
   return (
     <>
       <PageHeading
@@ -18,7 +48,7 @@ export function Profile() {
       <section className="panel settings-panel">
         <form
           className="form"
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
             const f = new FormData(e.currentTarget);
             const name = String(f.get("name")).trim();
@@ -26,58 +56,106 @@ export function Profile() {
               setError("Enter your name.");
               return;
             }
-            update((d) => ({
-              ...d,
-              profile: {
-                ...d.profile,
-                name,
-                email: String(f.get("email")),
-                university: String(f.get("university")),
-                course: String(f.get("course")),
-                year: String(f.get("year")),
-                avatar,
-              },
-              notes: d.notes.map((n) =>
-                n.author === d.profile.name ? { ...n, author: name } : n,
-              ),
-              announcements: d.announcements.map((a) =>
-                a.author === d.profile.name ? { ...a, author: name } : a,
-              ),
-            }));
-            toast("Profile updated.");
+            const university = String(f.get("university")).trim();
+            const course = String(f.get("course")).trim();
+            setBusy(true);
+            setError("");
+            try {
+              let nextAvatar = photo === null ? "" : data.profile.avatar;
+              if (
+                online &&
+                (university !== data.profile.university ||
+                  course !== data.profile.course)
+              ) {
+                await invokeAccountFunction("study-profile", {
+                  action: "saveCatalog",
+                  university,
+                  course,
+                });
+              }
+              if (photo) {
+                if (online) {
+                  const upload = new FormData();
+                  upload.set("avatar", photo);
+                  nextAvatar = (
+                    await invokeAccountFunction<{ url: string }>(
+                      "study-profile",
+                      upload,
+                    )
+                  ).url;
+                } else {
+                  nextAvatar = await demoAvatar(photo);
+                }
+              }
+              if (
+                photo === null &&
+                online &&
+                data.profile.avatar.includes("/studytrack-avatars/")
+              ) {
+                await invokeAccountFunction("study-profile", {
+                  action: "removeAvatar",
+                });
+              }
+              update((d) => ({
+                ...d,
+                profile: {
+                  ...d.profile,
+                  name,
+                  email: String(f.get("email")),
+                  university,
+                  course,
+                  year: String(f.get("year")),
+                  avatar: nextAvatar,
+                },
+                notes: d.notes.map((n) =>
+                  n.author === d.profile.name ? { ...n, author: name } : n,
+                ),
+                announcements: d.announcements.map((a) =>
+                  a.author === d.profile.name ? { ...a, author: name } : a,
+                ),
+              }));
+              setPhoto(undefined);
+              toast("Profile updated.");
+            } catch (failure) {
+              setError(
+                failure instanceof Error
+                  ? failure.message
+                  : "The profile could not be saved.",
+              );
+            } finally {
+              setBusy(false);
+            }
           }}
         >
           <div className="profile-photo">
             <Avatar name={data.profile.name} image={avatar} size="large" />
             <div>
               <h2>Profile picture</h2>
-              <p className="helper">JPG, PNG, or WebP. Up to 1 MB.</p>
+              <p className="helper">JPG, PNG, or WebP. Up to 5 MB.</p>
               <label className="btn small upload-btn">
                 <Upload size={15} />
                 Upload photo
                 <input
                   type="file"
+                  disabled={busy}
                   accept="image/png,image/jpeg,image/webp"
                   onChange={(e) => {
                     const file = e.target.files?.[0];
+                    e.target.value = "";
                     if (!file) return;
                     if (
-                      file.size > 1024 * 1024 ||
+                      file.size > AVATAR_LIMIT ||
                       !["image/png", "image/jpeg", "image/webp"].includes(
                         file.type,
                       )
                     ) {
                       setError(
-                        "Choose a JPG, PNG, or WebP image smaller than 1 MB.",
+                        "Choose a JPG, PNG, or WebP image of 5 MB or smaller.",
                       );
                       return;
                     }
                     setError("");
-                    const reader = new FileReader();
-                    reader.onload = () => setAvatar(String(reader.result));
-                    reader.onerror = () =>
-                      setError("Image could not be read. Try another file.");
-                    reader.readAsDataURL(file);
+                    setPhoto(file);
                   }}
                 />
               </label>
@@ -85,7 +163,8 @@ export function Profile() {
                 <button
                   className="btn small"
                   type="button"
-                  onClick={() => setAvatar("")}
+                  disabled={busy}
+                  onClick={() => setPhoto(null)}
                 >
                   Remove photo
                 </button>
@@ -110,12 +189,18 @@ export function Profile() {
                 autoComplete="email"
               />
             </Field>
-            <Field label="University">
-              <input name="university" defaultValue={data.profile.university} />
-            </Field>
-            <Field label="Course">
-              <input name="course" defaultValue={data.profile.course} />
-            </Field>
+            <ProfileSuggestion
+              name="university"
+              label="School or university"
+              initial={data.profile.university}
+              online={online}
+            />
+            <ProfileSuggestion
+              name="course"
+              label="Course or program"
+              initial={data.profile.course}
+              online={online}
+            />
             <Field label="Year level">
               <select name="year" defaultValue={data.profile.year}>
                 {[
@@ -136,7 +221,9 @@ export function Profile() {
             </p>
           )}
           <div className="modal-actions">
-            <button className="btn primary">Save profile</button>
+            <button className="btn primary" disabled={busy}>
+              {busy ? "Saving profile…" : "Save profile"}
+            </button>
           </div>
         </form>
       </section>

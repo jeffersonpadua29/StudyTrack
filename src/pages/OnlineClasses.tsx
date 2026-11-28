@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowUpRight,
   Copy,
@@ -8,6 +8,8 @@ import {
   RefreshCw,
   Users,
 } from "lucide-react";
+import { useLiveUpdates } from "../lib/liveUpdates";
+import ClassPosts from "./ClassPosts";
 import {
   Avatar,
   Badge,
@@ -34,6 +36,8 @@ const errorMessage = (error: unknown) =>
 const classTabs = [
   ["overview", "Overview"],
   ["shared-tasks", "Shared tasks"],
+  ["notes", "Shared notes"],
+  ["announcements", "Announcements"],
   ["members", "Members"],
   ["leaderboard", "Leaderboard"],
 ];
@@ -55,22 +59,55 @@ export function OnlineClasses() {
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(true);
+  const listVersion = useRef(0);
 
   async function reload() {
+    const version = ++listVersion.current;
     setLoading(true);
     setError("");
     try {
-      setDirectory(await classAction<ClassDirectory>("list"));
+      const latest = await classAction<ClassDirectory>("list");
+      if (version === listVersion.current) setDirectory(latest);
     } catch (failure) {
       setError(errorMessage(failure));
     } finally {
-      setLoading(false);
+      if (version === listVersion.current) setLoading(false);
     }
   }
 
   useEffect(() => {
     void reload();
   }, []);
+
+  useLiveUpdates(async () => {
+    const version = listVersion.current;
+    try {
+      const latest = await classAction<ClassDirectory>("list");
+      if (version === listVersion.current) {
+        setDirectory((previous) =>
+          JSON.stringify(previous) === JSON.stringify(latest)
+            ? previous
+            : latest,
+        );
+        setError("");
+      }
+    } catch {
+      /* Keep the last visible class list during a temporary outage. */
+    }
+  }, !loading && !submitting);
+
+  async function restore(id: string) {
+    setSubmitting(true);
+    try {
+      await classAction("restore", { classId: id });
+      await reload();
+      toast("Class restored.");
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -227,6 +264,23 @@ export function OnlineClasses() {
           ))}
         </section>
       )}
+      {!!directory?.archived?.length && (
+        <details className="panel panel-padding class-request-panel">
+          <summary>Deleted classes</summary>
+          {directory.archived.map((item) => (
+            <div key={item.id} className="class-request-row">
+              <strong>{item.name}</strong>
+              <button
+                className="btn"
+                disabled={submitting}
+                onClick={() => void restore(item.id)}
+              >
+                Restore class
+              </button>
+            </div>
+          ))}
+        </details>
+      )}
       {modal && (
         <Modal
           title={modal === "create" ? "Create a class" : "Join a class"}
@@ -295,6 +349,8 @@ export function OnlineClasses() {
 
 export function OnlineClass({ id, tab }: { id: string; tab: string }) {
   const { toast } = useApp();
+  const navigate = useNavigate();
+  const { hash } = useLocation();
   const [classroom, setClassroom] = useState<ClassDetails>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -302,6 +358,16 @@ export function OnlineClass({ id, tab }: { id: string; tab: string }) {
   const [editorError, setEditorError] = useState("");
   const [refresh, setRefresh] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const [deleteName, setDeleteName] = useState("");
+  const mutation = useRef(0);
+  const requirementReady = tab === "shared-tasks" && !!classroom;
+  useEffect(() => {
+    if (requirementReady && hash.startsWith("#requirement-"))
+      document
+        .getElementById(hash.slice(1))
+        ?.scrollIntoView({ block: "center" });
+  }, [requirementReady, hash]);
 
   useEffect(() => {
     let active = true;
@@ -323,8 +389,34 @@ export function OnlineClass({ id, tab }: { id: string; tab: string }) {
     };
   }, [id, refresh]);
 
+  useLiveUpdates(async () => {
+    const version = mutation.current;
+    try {
+      const latest = await classAction<ClassDetails>("detail", { classId: id });
+      if (version === mutation.current) {
+        setClassroom((previous) =>
+          JSON.stringify(previous) === JSON.stringify(latest)
+            ? previous
+            : latest,
+        );
+        setError((previous) =>
+          /deleted|approved members/.test(previous) ? "" : previous,
+        );
+      }
+    } catch (failure) {
+      if (
+        version === mutation.current &&
+        /deleted|approved members/.test(errorMessage(failure))
+      ) {
+        setError(errorMessage(failure));
+        setClassroom(undefined);
+      }
+    }
+  }, !refreshing && !busy);
+
   async function change(action: string, fields: object, success: string) {
-    if (refreshing || busy) return;
+    if (refreshing || busy) return false;
+    mutation.current++;
     setBusy(true);
     setError("");
     setEditorError("");
@@ -335,10 +427,14 @@ export function OnlineClass({ id, tab }: { id: string; tab: string }) {
         errorMessage(failure),
       );
       setBusy(false);
-      return;
+      return false;
     }
     if (action === "saveRequirement") setEditor(undefined);
     toast(success);
+    if (action === "archive") {
+      navigate("/classes", { replace: true });
+      return true;
+    }
     try {
       setClassroom(await classAction<ClassDetails>("detail", { classId: id }));
     } catch (failure) {
@@ -346,6 +442,7 @@ export function OnlineClass({ id, tab }: { id: string; tab: string }) {
     } finally {
       setBusy(false);
     }
+    return true;
   }
 
   function refreshClass() {
@@ -396,6 +493,17 @@ export function OnlineClass({ id, tab }: { id: string; tab: string }) {
         }
       >
         <Badge tone="indigo">{roleLabel(classroom.role)}</Badge>
+        {classroom.role === "Owner" && (
+          <button
+            className="btn"
+            onClick={() => {
+              setDeleteName("");
+              setSettings(true);
+            }}
+          >
+            Class settings
+          </button>
+        )}
         <button
           className="btn"
           type="button"
@@ -465,7 +573,40 @@ export function OnlineClass({ id, tab }: { id: string; tab: string }) {
               Open shared tasks
             </Link>
           </div>
+          {!!classroom.posts?.length && (
+            <section className="space-top">
+              <h3>Recent class activity</h3>
+              {classroom.posts.slice(0, 5).map((post) => (
+                <div className="class-request-row" key={post.id}>
+                  <Link
+                    className="text-link"
+                    to={`/classes/${id}/${post.kind === "note" ? "notes" : "announcements"}`}
+                  >
+                    {post.title}
+                  </Link>
+                  <span>
+                    {post.kind === "note"
+                      ? "Shared note"
+                      : post.pinned
+                        ? "Pinned announcement"
+                        : "Announcement"}
+                  </span>
+                </div>
+              ))}
+            </section>
+          )}
         </section>
+      )}
+      {(tab === "notes" || tab === "announcements") && (
+        <ClassPosts
+          key={tab}
+          kind={tab === "notes" ? "note" : "announcement"}
+          posts={classroom.posts ?? []}
+          canManage={canManage}
+          busy={busy}
+          change={change}
+          error={error}
+        />
       )}
       {tab === "shared-tasks" && (
         <>
@@ -495,7 +636,11 @@ export function OnlineClass({ id, tab }: { id: string; tab: string }) {
             />
           )}
           {classroom.requirements.map((item) => (
-            <article className="panel shared-task" key={item.id}>
+            <article
+              className="panel shared-task"
+              key={item.id}
+              id={`requirement-${item.id}`}
+            >
               <div className="row between wrap">
                 <h3>{item.title}</h3>
                 {canManage && (
@@ -512,7 +657,7 @@ export function OnlineClass({ id, tab }: { id: string; tab: string }) {
                 )}
               </div>
               <p>
-                {item.kind} · Due{" "}
+                {item.kind} · {item.priority ?? "Medium"} priority · Due{" "}
                 <time dateTime={item.due}>{displayDate(item.due)}</time>
               </p>
               {item.description && (
@@ -536,6 +681,12 @@ export function OnlineClass({ id, tab }: { id: string; tab: string }) {
                   <option>Completed</option>
                 </select>
               </label>
+              <Link
+                className="text-link"
+                to={`/planner?requirement=${item.id}`}
+              >
+                Plan study time
+              </Link>
             </article>
           ))}
         </>
@@ -651,6 +802,52 @@ export function OnlineClass({ id, tab }: { id: string; tab: string }) {
           description="Choose a tab above to continue."
         />
       )}
+      {settings && (
+        <Modal
+          title="Class settings"
+          onClose={() => {
+            if (!busy) setSettings(false);
+          }}
+        >
+          <form
+            className="form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (deleteName === classroom.name)
+                void change(
+                  "archive",
+                  { name: deleteName },
+                  "Class deleted. You can restore it from My classes.",
+                );
+            }}
+          >
+            <p>
+              Deleting this class removes it from members’ workspaces and pauses
+              its invitation code. You can restore the class and its shared work
+              from My classes.
+            </p>
+            <Field label={`Type ${classroom.name} to confirm`}>
+              <input
+                value={deleteName}
+                onChange={(event) => setDeleteName(event.target.value)}
+              />
+            </Field>
+            {error && (
+              <p role="alert" className="error">
+                {error}
+              </p>
+            )}
+            <div className="modal-actions">
+              <button
+                className="btn danger"
+                disabled={busy || deleteName !== classroom.name}
+              >
+                Delete class
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
       {editor && (
         <Modal
           title={draft ? "Edit requirement" : "Add requirement"}
@@ -688,6 +885,16 @@ export function OnlineClass({ id, tab }: { id: string; tab: string }) {
                 rows={4}
                 defaultValue={draft?.description}
               />
+            </Field>
+            <Field label="Priority">
+              <select
+                name="priority"
+                defaultValue={draft?.priority ?? "Medium"}
+              >
+                <option>High</option>
+                <option>Medium</option>
+                <option>Low</option>
+              </select>
             </Field>
             <div className="form-grid">
               <Field label="Type">

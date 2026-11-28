@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { useSharedWork } from "../state/useSharedWork";
 import {
   ChevronLeft,
   ChevronRight,
@@ -19,7 +21,13 @@ import { dateKey, monday, parseDate } from "../lib/dates";
 import type { StudySession } from "../types";
 import { sessionError, saveSession } from "../lib/operations";
 export default function Planner() {
-  const { data, update, toast } = useApp();
+  const { data, update, toast, online } = useApp();
+  const [params, setParams] = useSearchParams();
+  const shared = useSharedWork(online);
+  const plannerTasks = [
+    ...data.tasks,
+    ...shared.map((item) => ({ ...item, subject: item.className })),
+  ];
   const [week, setWeek] = useState(0);
   const [editor, setEditor] = useState<StudySession | "new" | null>(null);
   const [error, setError] = useState("");
@@ -32,6 +40,28 @@ export default function Planner() {
   });
   const current = editor && editor !== "new" ? editor : null;
   const [selectedTask, setSelectedTask] = useState("");
+  const requested = shared.find(
+    (item) => item.id === params.get("requirement"),
+  );
+  useEffect(() => {
+    if (!requested) return;
+    open({
+      id: "",
+      taskId: requested.id,
+      title: `Study for ${requested.title}`,
+      subject: requested.className,
+      date: dateKey(),
+      time: "16:00",
+      hours: 0.5,
+    });
+    setParams(
+      (previous) => {
+        previous.delete("requirement");
+        return previous;
+      },
+      { replace: true },
+    );
+  }, [requested, setParams]);
   const weekSessions = data.sessions.filter(
     (s) => s.date >= dateKey(days[0]) && s.date <= dateKey(days[6]),
   );
@@ -44,7 +74,7 @@ export default function Planner() {
   function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    const task = data.tasks.find((t) => t.id === selectedTask);
+    const task = plannerTasks.find((t) => t.id === selectedTask);
     const s: StudySession = {
       id: current?.id || crypto.randomUUID(),
       title: String(f.get("title")).trim(),
@@ -158,7 +188,7 @@ export default function Planner() {
                     </small>
                     {s.taskId && (
                       <small>
-                        {data.tasks.find((t) => t.id === s.taskId)?.classId
+                        {plannerTasks.find((t) => t.id === s.taskId)?.classId
                           ? "Shared requirement"
                           : "Personal task"}
                       </small>
@@ -224,7 +254,7 @@ export default function Planner() {
                 onChange={(e) => setSelectedTask(e.target.value)}
               >
                 <option value="">Independent study</option>
-                {data.tasks
+                {plannerTasks
                   .filter(
                     (t) => t.status !== "Completed" || t.id === selectedTask,
                   )
