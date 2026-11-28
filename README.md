@@ -1,15 +1,7 @@
 ﻿# StudyTrack
 
 StudyTrack is a React and Vite student workspace. The frontend uses TypeScript and Tailwind CSS. The hosted tutor function uses JavaScript.
-
-## Run locally
-
-Use Node 22.13+ or 24+. In PowerShell run:
-
-```powershell
-npm.cmd ci
-npm.cmd run dev
-```
+Use Node 22.13+ or 24+. Install the project dependencies with `npm.cmd ci`.
 
 Without Firebase configuration, the app opens a browser-local demo. Choose **Student support** from the overview or sidebar to try a bilingual example quiz, build a plan, browse resources, or customize your companion.
 
@@ -71,13 +63,3 @@ For static hosting, build with the public Vite environment variables set, serve 
 - The tutor explains lessons, summarizes notes, and generates practice quizzes in English or Filipino. It accepts pasted text, saved notes, and text extracted from PDF, TXT, or Markdown. Files are read locally. Only the text the student submits is sent to the tutor. PDFs must contain selectable text. Limits are 10 MB, 60 PDF pages, 30,000 characters per request, and 15 AI requests per account per UTC day.
 - Suggested study sessions fit around existing sessions, account study limits, preferred start time, and deadlines. Students can preview and save sessions to the existing planner, where they can edit or delete them.
 - Quiz progress reports scores by topic and marks topics below 70% after two attempts. Resource links lead to official providers, and students can search by category or keyword. Well-being check-ins suggest support options without saving responses. Companion name and character preferences are saved.
-
-## Verify
-
-```powershell
-npm.cmd test
-npm.cmd run build
-npm.cmd run preview
-```
-
-Check the tutor, planner, directory, and well-being screens on narrow and desktop widths. To verify PDF text extraction, try a short text PDF and a scanned PDF. To verify cloud mode, complete the live sign-in, sync, and tutor steps above.
