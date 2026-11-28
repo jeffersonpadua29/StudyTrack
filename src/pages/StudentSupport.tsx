@@ -6,6 +6,7 @@ import {
   Dog,
   HeartHandshake,
   Search,
+  Timer,
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useState, type FormEvent } from "react";
@@ -16,11 +17,13 @@ import { suggestSessions } from "../lib/studyPlan";
 import { sessionError } from "../lib/operations";
 import type { StudySession } from "../types";
 import Tutor from "./Tutor";
+import FocusTimer from "../components/FocusTimer";
 import { useSharedWork } from "../state/useSharedWork";
 
 const sections = [
   { id: "tutor", label: "Tutor & quizzes", icon: BookOpen },
   { id: "plan", label: "Plan & progress", icon: CalendarDays },
+  { id: "focus", label: "Focus timer", icon: Timer },
   { id: "resources", label: "Find resources", icon: Search },
   { id: "wellbeing", label: "Well-being", icon: HeartHandshake },
 ];
@@ -61,6 +64,7 @@ export default function StudentSupport() {
       </div>
       {active === "tutor" && <Tutor />}
       {active === "plan" && <StudyPlan />}
+      {active === "focus" && <FocusTimer />}
       {active === "resources" && <Resources />}
       {active === "wellbeing" && <Wellbeing />}
     </>

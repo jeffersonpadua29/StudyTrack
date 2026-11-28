@@ -75,20 +75,15 @@ export default function Layout() {
         />
       )}
       <aside className={`sidebar ${open ? "open" : ""}`}>
-        <Link
-          to="/"
-          className="brand sidebar-brand"
-          aria-label="StudyTrack overview"
-          onClick={() => setOpen(false)}
-        >
-          <BrandLogo />
-        </Link>
-        <div className="workspace-label">
-          <span className="workspace-avatar">W</span>
-          <div>
-            <strong>My workspace</strong>
-            <small>Personal account</small>
-          </div>
+        <div className="sidebar-heading">
+          <Link
+            to="/"
+            className="brand sidebar-brand"
+            aria-label="StudyTrack overview"
+            onClick={() => setOpen(false)}
+          >
+            <BrandLogo />
+          </Link>
           <button
             className="icon-btn mobile-only"
             aria-label="Close navigation"
@@ -177,11 +172,10 @@ export default function Layout() {
               <Icon icon={Search} size={16} />
               <input
                 aria-label="Search tasks"
-                placeholder="Search anything..."
+                placeholder="Search tasks"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
               />
-              <span className="key-hint">Enter</span>
             </form>
             <Link
               className="icon-btn notification-bell"
@@ -244,17 +238,18 @@ export default function Layout() {
             </div>
           )}
           <Outlet />
+          <StudyCompanion />
         </main>
         <footer className="app-footer">
           <span role="status">
             <span className="demo-dot" />
             {online
               ? storageError
-                ? "Online workspace · Unsaved changes"
+                ? "Changes haven’t synced"
                 : saving
                   ? "Syncing changes…"
-                  : "Online workspace · Synced"
-              : "Demo workspace · Saved on this browser"}
+                  : "Online workspace synced"
+              : "Demo changes saved in this browser"}
           </span>
           <Link to="/settings">
             Manage preferences
@@ -279,3 +274,4 @@ export default function Layout() {
     </div>
   );
 }
+import StudyCompanion from "./StudyCompanion";

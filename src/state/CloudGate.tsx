@@ -8,6 +8,7 @@ import {
   signInWithPopup,
   type User,
 } from "@firebase/auth";
+import AuthPreview from "../components/AuthPreview";
 import BrandLogo from "../components/BrandLogo";
 import { AppProvider } from "./AppContext";
 import { cloud, loadWorkspace } from "../services/cloud";
@@ -43,16 +44,18 @@ function FirebaseLogin() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const isReset = mode === "reset";
   const isRegister = mode === "register";
   const heading = isReset
     ? "Reset your password"
     : isRegister
       ? "Create your account"
-      : "Sign in to StudyTrack";
+      : "Welcome back";
 
   function changeMode(next: typeof mode) {
     setMode(next);
+    setShowPassword(false);
     setError("");
     setNotice("");
   }
@@ -91,22 +94,42 @@ function FirebaseLogin() {
   }
 
   return (
-    <div className="auth-page">
-      <aside className="auth-story auth-story--account">
-        <div className="auth-story-copy">
-          <h2>Keep your studies in one place.</h2>
-          <p>
-            Plan your work, revisit lessons, and find support when you need it.
-          </p>
-        </div>
-        <BrandLogo />
-      </aside>
+    <div className="auth-page auth-page--preview">
       <main className="auth-main">
         <section className="auth-form" aria-labelledby="account-heading">
           <div className="auth-mobile-brand">
             <BrandLogo />
           </div>
           <h1 id="account-heading">{heading}</h1>
+          <p className="auth-form-intro">
+            {isReset
+              ? "Enter your email to get a password reset link."
+              : isRegister
+                ? "Sign up to start planning your coursework."
+                : "Sign in to see your tasks, classes, and study plan."}
+          </p>
+          {!isReset && (
+            <div className="auth-mode" role="group" aria-label="Account action">
+              <button
+                type="button"
+                className={isRegister ? "btn" : "btn primary"}
+                aria-pressed={!isRegister}
+                disabled={busy}
+                onClick={() => changeMode("login")}
+              >
+                Sign in
+              </button>
+              <button
+                type="button"
+                className={isRegister ? "btn primary" : "btn"}
+                aria-pressed={isRegister}
+                disabled={busy}
+                onClick={() => changeMode("register")}
+              >
+                Register
+              </button>
+            </div>
+          )}
           <form className="form" onSubmit={submit}>
             <div className="field">
               <label htmlFor="account-email">Email address</label>
@@ -129,7 +152,7 @@ function FirebaseLogin() {
                   required
                   id="account-password"
                   name="password"
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   minLength={isRegister ? 8 : undefined}
                   autoComplete={
                     isRegister ? "new-password" : "current-password"
@@ -137,6 +160,14 @@ function FirebaseLogin() {
                   aria-describedby={isRegister ? "password-hint" : undefined}
                   disabled={busy}
                 />
+                <button
+                  type="button"
+                  className="text-link password-visibility"
+                  aria-controls="account-password"
+                  onClick={() => setShowPassword(!showPassword)}
+                >
+                  {showPassword ? "Hide password" : "Show password"}
+                </button>
                 {isRegister && (
                   <small id="password-hint">Use at least 8 characters.</small>
                 )}
@@ -174,16 +205,16 @@ function FirebaseLogin() {
           )}
           {notice && <p role="status">{notice}</p>}
           <div className="auth-footer flex flex-wrap gap-4">
-            <button
-              type="button"
-              disabled={busy}
-              className="text-link"
-              onClick={() =>
-                changeMode(mode === "login" ? "register" : "login")
-              }
-            >
-              {mode === "login" ? "Create an account" : "Back to sign in"}
-            </button>
+            {isReset && (
+              <button
+                type="button"
+                disabled={busy}
+                className="text-link"
+                onClick={() => changeMode("login")}
+              >
+                Back to sign in
+              </button>
+            )}
             {mode === "login" && (
               <button
                 type="button"
@@ -197,6 +228,7 @@ function FirebaseLogin() {
           </div>
         </section>
       </main>
+      <AuthPreview />
     </div>
   );
 }

@@ -20,6 +20,8 @@ interface Context {
   toast: (message: string) => void;
   taskEditor: Task | "new" | null;
   editTask: (task: Task | "new" | null) => void;
+  taskDetailsId: string | null;
+  viewTask: (id: string | null) => void;
   storageError: string;
   online: boolean;
   saving: boolean;
@@ -53,6 +55,7 @@ export function AppProvider({
   const saving = Boolean(userId && data !== saved && !storageError);
   const [message, setMessage] = useState("");
   const [taskEditor, editTask] = useState<Task | "new" | null>(null);
+  const [taskDetailsId, viewTask] = useState<string | null>(null);
   useLiveUpdates(
     async () => {
       const version = workspaceVersion.current;
@@ -141,6 +144,8 @@ export function AppProvider({
       toast,
       taskEditor,
       editTask,
+      taskDetailsId,
+      viewTask,
       storageError,
       online: Boolean(userId),
       saving,
@@ -152,6 +157,7 @@ export function AppProvider({
       update,
       toast,
       taskEditor,
+      taskDetailsId,
       storageError,
       userId,
       saving,
@@ -171,22 +177,33 @@ export function AppProvider({
 export const useApp = () => useContext(AppContext);
 export function useTaskActions() {
   const { update, toast } = useApp();
+  function setStatus(id: string, status: Task["status"]) {
+    update((data) => ({
+      ...data,
+      tasks: data.tasks.map((task) =>
+        task.id === id
+          ? {
+              ...task,
+              status,
+              completedAt:
+                status === "Completed"
+                  ? (task.completedAt ?? dateKey())
+                  : undefined,
+            }
+          : task,
+      ),
+    }));
+    toast(
+      status === "Completed"
+        ? "Task completed."
+        : status === "In Progress"
+          ? "Task started."
+          : "Task reopened.",
+    );
+  }
   return {
-    toggle: (task: Task) => {
-      const done = task.status !== "Completed";
-      update((d) => ({
-        ...d,
-        tasks: d.tasks.map((t) =>
-          t.id === task.id
-            ? {
-                ...t,
-                status: done ? "Completed" : "Pending",
-                completedAt: done ? dateKey() : undefined,
-              }
-            : t,
-        ),
-      }));
-      toast(done ? "Task completed. Nice work!" : "Task reopened.");
-    },
+    setStatus,
+    toggle: (task: Task) =>
+      setStatus(task.id, task.status === "Completed" ? "Pending" : "Completed"),
   };
 }

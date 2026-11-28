@@ -1,15 +1,7 @@
 import { useState } from "react";
 import { Link, NavLink, useParams, useNavigate } from "react-router-dom";
-import {
-  Plus,
-  Users,
-  Copy,
-  ArrowUpRight,
-  GraduationCap,
-  Pin,
-  Trash2,
-  Settings,
-} from "lucide-react";
+import { Plus, Users, Copy, Pin, Trash2, Settings } from "lucide-react";
+import ClassCard from "../components/ClassCard";
 import { useApp } from "../state/AppContext";
 import {
   Avatar,
@@ -115,7 +107,7 @@ function DemoClasses() {
         }
         <button className="btn primary" onClick={() => setModal("create")}>
           <Icon icon={Plus} />
-          Create class
+          Add class
         </button>
       </PageHeading>
       <div className="toolbar">
@@ -133,47 +125,34 @@ function DemoClasses() {
           .filter((c) =>
             `${c.name} ${c.code}`.toLowerCase().includes(q.toLowerCase()),
           )
-          .map((c) => (
-            <article className="class-card" key={c.id}>
-              <div className={`class-cover ${c.color}`}>
-                <span className="class-symbol">
-                  <GraduationCap size={28} />
-                </span>
-                <span>{c.code}</span>
-              </div>
-              <div className="class-card-body">
-                <div className="row between">
-                  <Badge tone={c.color}>{c.code}</Badge>
-                  <Badge>{c.role}</Badge>
-                </div>
-                <Link to={`/classes/${c.id}`}>
-                  <h2>{c.name}</h2>
-                </Link>
-                <p>{c.description}</p>
-                <div className="instructor">
-                  <Avatar name={c.instructor} />
-                  <span>
-                    {c.instructor}
-                    <small>
-                      {c.role === "Owner" && c.instructor === data.profile.name
-                        ? "Class admin"
-                        : "Instructor"}
-                    </small>
-                  </span>
-                </div>
-                <footer>
-                  <span>
-                    <Users size={15} />
-                    {c.members} members
-                  </span>
-                  <Link to={`/classes/${c.id}`} className="text-link">
-                    Open class
-                    <ArrowUpRight size={15} />
-                  </Link>
-                </footer>
-              </div>
-            </article>
-          ))}
+          .map((c) => {
+            const work = data.tasks.filter((task) => task.classId === c.id);
+            const next = work
+              .filter(
+                (task) => task.status !== "Completed" && task.due >= dateKey(),
+              )
+              .sort((a, b) => a.due.localeCompare(b.due))[0];
+            return (
+              <ClassCard
+                key={c.id}
+                id={c.id}
+                name={c.name}
+                role={c.role}
+                description={c.description}
+                members={c.members}
+                complete={
+                  work.filter((task) => task.status === "Completed").length
+                }
+                total={work.length}
+                detail={[
+                  c.instructor,
+                  next && "Next deadline " + displayDate(next.due),
+                ]
+                  .filter(Boolean)
+                  .join(" / ")}
+              />
+            );
+          })}
       </div>
       {!data.classes.filter((c) =>
         `${c.name} ${c.code}`.toLowerCase().includes(q.toLowerCase()),

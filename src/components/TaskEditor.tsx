@@ -32,13 +32,30 @@ export default function TaskEditor() {
   function save(e: React.FormEvent) {
     e.preventDefault();
     if (!task.title.trim()) return;
-    update((d) => ({ ...d, tasks: saveTask(d.tasks, task) }));
+    update((d) => {
+      const latest = d.tasks.find((item) => item.id === task.id);
+      if (existing && !latest) return d;
+      const next = latest
+        ? {
+            ...task,
+            status: latest.status,
+            completedAt: latest.completedAt,
+            subtasks: task.subtasks.map((item) => ({
+              ...item,
+              done:
+                latest.subtasks.find((previous) => previous.id === item.id)
+                  ?.done ?? item.done,
+            })),
+          }
+        : task;
+      return { ...d, tasks: saveTask(d.tasks, next) };
+    });
     toast(existing ? "Task updated." : "Task created.");
     editTask(null);
   }
   return (
     <Modal
-      title={existing ? "Task details" : "Create a task"}
+      title={existing ? "Edit task" : "Create a task"}
       onClose={() => editTask(null)}
     >
       <form onSubmit={save} className="form">
@@ -118,18 +135,20 @@ export default function TaskEditor() {
               }
             />
           </Field>
-          <Field label="Your status">
-            <select
-              value={task.status}
-              onChange={(e) =>
-                setTask({ ...task, status: e.target.value as Task["status"] })
-              }
-            >
-              {["Pending", "In Progress", "Completed"].map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-          </Field>
+          {!existing && (
+            <Field label="Initial status">
+              <select
+                value={task.status}
+                onChange={(e) =>
+                  setTask({ ...task, status: e.target.value as Task["status"] })
+                }
+              >
+                {["Pending", "In Progress", "Completed"].map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </Field>
+          )}
           <Field label="Requirement type">
             <select
               value={task.type}
@@ -178,21 +197,25 @@ export default function TaskEditor() {
           <h3>Your subtasks</h3>
           {task.subtasks.map((s) => (
             <div className="subtask" key={s.id}>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={s.done}
-                  onChange={() =>
-                    setTask({
-                      ...task,
-                      subtasks: task.subtasks.map((x) =>
-                        x.id === s.id ? { ...x, done: !x.done } : x,
-                      ),
-                    })
-                  }
-                />
-                {s.title}
-              </label>
+              {existing ? (
+                <span>{s.title}</span>
+              ) : (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={s.done}
+                    onChange={() =>
+                      setTask({
+                        ...task,
+                        subtasks: task.subtasks.map((x) =>
+                          x.id === s.id ? { ...x, done: !x.done } : x,
+                        ),
+                      })
+                    }
+                  />
+                  {s.title}
+                </label>
+              )}
               <button
                 type="button"
                 className="icon-btn"

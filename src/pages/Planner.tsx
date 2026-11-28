@@ -94,10 +94,10 @@ export default function Planner() {
     setEditor(null);
   }
   return (
-    <>
+    <div className="planner-page">
       <PageHeading
         title="Study planner"
-        description="Give your priorities a little space in your week."
+        description="Schedule study sessions and track your available time."
       >
         <button className="btn primary" onClick={() => open("new")}>
           <Icon icon={Plus} />
@@ -179,7 +179,7 @@ export default function Planner() {
                     onClick={() => open(s)}
                   >
                     <span>
-                      {s.time} · {s.hours}h
+                      {s.time} for {s.hours}h
                     </span>
                     <strong>{s.title}</strong>
                     <small>
@@ -196,7 +196,7 @@ export default function Planner() {
                   </button>
                 ))}
                 {!sessions.length && (
-                  <span className="free-day">Room to recharge</span>
+                  <span className="free-day">No sessions scheduled</span>
                 )}
                 <button
                   className="add-session"
@@ -352,6 +352,6 @@ export default function Planner() {
           </form>
         </Modal>
       )}
-    </>
+    </div>
   );
 }

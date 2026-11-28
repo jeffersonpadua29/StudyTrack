@@ -5,6 +5,7 @@ import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { AppProvider } from "../src/state/AppContext.tsx";
 import App from "../src/App.tsx";
+import { TaskDetails } from "../src/components/TaskDetails.tsx";
 
 Object.defineProperty(globalThis, "localStorage", {
   configurable: true,
@@ -13,8 +14,8 @@ Object.defineProperty(globalThis, "localStorage", {
 
 const routes = [
   ["/", "Upcoming deadlines"],
-  ["/tasks", "Big goals start with small"],
-  ["/planner", "Give your priorities"],
+  ["/tasks", "See your personal tasks and class requirements together."],
+  ["/planner", "Schedule study sessions and track your available time."],
   ["/support", "Try a photosynthesis example"],
   ["/support?tool=plan", "Build a study plan"],
   ["/support?tool=resources", "Bagong Pilipinas Merit Scholarship"],
@@ -49,6 +50,23 @@ function render(path: string) {
 test("all required routes render their intended screen", () => {
   for (const [path, content] of routes)
     assert.ok(render(path).includes(content), `Missing screen at ${path}`);
+});
+test("task details show progress actions and plain information without opening the editor", () => {
+  const task = {
+    title: "Final project",
+    description: "Submit the final build.",
+    subject: "Web development",
+    status: "In Progress",
+    priority: "High",
+    due: "2026-11-28",
+    type: "Project",
+  } as const;
+  const html = renderToString(
+    createElement(TaskDetails, { task, close: () => {}, onStatus: () => {} }),
+  );
+  assert.match(html, /Submit the final build/);
+  assert.match(html, /Mark complete/);
+  assert.doesNotMatch(html, /<input|<textarea|<select|Edit task/);
 });
 test("member pages hide owner and moderator controls", () => {
   assert.ok(!render("/classes/db/shared-tasks").includes("Add requirement"));

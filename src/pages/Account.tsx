@@ -4,6 +4,7 @@ import { ArrowRight, Check, Upload, LogOut, ShieldCheck } from "lucide-react";
 import { useApp } from "../state/AppContext";
 import { Avatar, Field, Modal, PageHeading } from "../components/ui";
 import { createSeed } from "../data/seed";
+import AuthPreview from "../components/AuthPreview";
 import BrandLogo from "../components/BrandLogo";
 import ProfileSuggestion from "../components/ProfileSuggestion";
 import { invokeAccountFunction } from "../services/cloud";
@@ -438,43 +439,7 @@ export function Auth({
     navigate(mode === "register" ? "/setup" : "/");
   }
   return (
-    <div className="auth-page">
-      <aside className="auth-story">
-        <Link to="/" className="brand" aria-label="StudyTrack overview">
-          <BrandLogo />
-        </Link>
-        <div>
-          <span className="auth-caption">
-            A little structure for student life
-          </span>
-          <h1>
-            Your goals.
-            <br />
-            Your people.
-            <br />
-            Your next chapter.
-          </h1>
-          <p>
-            Keep your coursework in order and your time in balance. Make
-            progress, together.
-          </p>
-          <div className="auth-example">
-            <span>
-              <Check size={17} />
-              Finish project wireframes
-            </span>
-            <span>
-              <Check size={17} />
-              Plan the week ahead
-            </span>
-            <span className="unfinished">
-              <span />
-              Leave a little room to breathe
-            </span>
-          </div>
-        </div>
-        <small>Built for the way students actually study.</small>
-      </aside>
+    <div className="auth-page auth-page--preview">
       <main className="auth-main">
         <div className="auth-form">
           <div className="auth-mobile-brand">
@@ -499,10 +464,7 @@ export function Auth({
             <div className="success-message">
               <Check size={28} />
               <h2>Recovery preview complete</h2>
-              <p>
-                No email was sent. Password recovery will be enabled when the
-                Express authentication API is connected.
-              </p>
+              <p>No email was sent in the demo.</p>
               <Link className="btn primary" to="/login">
                 Back to sign in
               </Link>
@@ -610,6 +572,13 @@ export function Auth({
           </p>
         </div>
       </main>
+      <AuthPreview
+        brand={
+          <Link to="/" aria-label="StudyTrack overview">
+            <BrandLogo />
+          </Link>
+        }
+      />
     </div>
   );
 }

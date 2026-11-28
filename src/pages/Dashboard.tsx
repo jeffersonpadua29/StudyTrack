@@ -5,7 +5,6 @@ import { useLiveUpdates } from "../lib/liveUpdates";
 import { useSharedWork } from "../state/useSharedWork";
 import {
   ArrowUpRight,
-  BookOpen,
   CalendarDays,
   Clock3,
   GraduationCap,
@@ -13,6 +12,7 @@ import {
   NotebookPen,
   Sparkles,
 } from "lucide-react";
+import ClassCard from "../components/ClassCard";
 import { useApp } from "../state/AppContext";
 import {
   AddTaskButton,
@@ -161,54 +161,6 @@ export default function Dashboard() {
         <AddTaskButton />
       </header>
 
-      <div className="overview-lead">
-        <section className="overview-focus" aria-labelledby="focus-heading">
-          <div>
-            <h2 id="focus-heading">Task progress</h2>
-            <p>
-              <strong>{completed.length}</strong> of {data.tasks.length} tasks
-              completed
-            </p>
-            <Link
-              to={overdue ? "/tasks?status=Overdue" : "/tasks"}
-              className="overview-focus-action"
-            >
-              {overdue
-                ? `Review ${overdue} overdue ${overdue === 1 ? "task" : "tasks"}`
-                : "Open my tasks"}{" "}
-              <ArrowUpRight size={16} aria-hidden="true" />
-            </Link>
-          </div>
-          <div className="overview-meter">
-            <span className="overview-meter-number">
-              {percent}
-              <small>%</small>
-            </span>
-            <progress
-              aria-label="Overall task completion"
-              max={100}
-              value={percent}
-            >
-              {percent}%
-            </progress>
-          </div>
-        </section>
-        <nav className="overview-shortcuts" aria-label="Study shortcuts">
-          {shortcuts.map(({ to, title, description, icon, tone }) => (
-            <Link to={to} key={to} className="overview-shortcut">
-              <span className={`overview-icon ${tone}`}>
-                <Icon icon={icon} size={20} />
-              </span>
-              <span>
-                <strong>{title}</strong>
-                <small>{description}</small>
-              </span>
-              <ArrowUpRight size={17} aria-hidden="true" />
-            </Link>
-          ))}
-        </nav>
-      </div>
-
       <div className="overview-content">
         <div className="overview-column">
           <section className="panel overview-panel">
@@ -258,42 +210,18 @@ export default function Dashboard() {
             />
             {classCards.length > 0 ? (
               <div className="overview-class-list">
-                {classCards.map((classroom) => {
-                  return (
-                    <Link
-                      to={`/classes/${classroom.id}`}
-                      key={classroom.id}
-                      className="overview-class"
-                    >
-                      <div
-                        className={`overview-class-cover ${classroom.color}`}
-                      >
-                        <span>
-                          <Icon icon={BookOpen} size={23} />
-                        </span>
-                        <span className="overview-class-code">
-                          {classroom.code}
-                        </span>
-                        <ArrowUpRight size={17} aria-hidden="true" />
-                      </div>
-                      <div className="overview-class-body">
-                        <h3>{classroom.name}</h3>
-                        <p>
-                          {classroom.requirements
-                            ? `${classroom.completed} of ${classroom.requirements} requirements done`
-                            : "No requirements yet"}
-                        </p>
-                        {classroom.requirements > 0 && (
-                          <progress
-                            max={classroom.requirements}
-                            value={classroom.completed}
-                            aria-label={`${classroom.name} progress`}
-                          />
-                        )}
-                      </div>
-                    </Link>
-                  );
-                })}
+                {classCards.map((classroom) => (
+                  <ClassCard
+                    key={classroom.id}
+                    id={classroom.id}
+                    name={classroom.name}
+                    role={classroom.role}
+                    description=""
+                    members={classroom.members}
+                    complete={classroom.completed}
+                    total={classroom.requirements}
+                  />
+                ))}
               </div>
             ) : (
               <p className="panel overview-empty">
@@ -433,6 +361,53 @@ export default function Dashboard() {
             )}
           </section>
         </div>
+      </div>
+      <div className="overview-lead">
+        <section className="overview-focus" aria-labelledby="focus-heading">
+          <div>
+            <h2 id="focus-heading">Task progress</h2>
+            <p>
+              <strong>{completed.length}</strong> of {data.tasks.length} tasks
+              completed
+            </p>
+            <Link
+              to={overdue ? "/tasks?status=Overdue" : "/tasks"}
+              className="overview-focus-action"
+            >
+              {overdue
+                ? `Review ${overdue} overdue ${overdue === 1 ? "task" : "tasks"}`
+                : "Open my tasks"}{" "}
+              <ArrowUpRight size={16} aria-hidden="true" />
+            </Link>
+          </div>
+          <div className="overview-meter">
+            <span className="overview-meter-number">
+              {percent}
+              <small>%</small>
+            </span>
+            <progress
+              aria-label="Overall task completion"
+              max={100}
+              value={percent}
+            >
+              {percent}%
+            </progress>
+          </div>
+        </section>
+        <nav className="overview-shortcuts" aria-label="Study shortcuts">
+          {shortcuts.map(({ to, title, description, icon, tone }) => (
+            <Link to={to} key={to} className="overview-shortcut">
+              <span className={`overview-icon ${tone}`}>
+                <Icon icon={icon} size={20} />
+              </span>
+              <span>
+                <strong>{title}</strong>
+                <small>{description}</small>
+              </span>
+              <ArrowUpRight size={17} aria-hidden="true" />
+            </Link>
+          ))}
+        </nav>
       </div>
     </div>
   );

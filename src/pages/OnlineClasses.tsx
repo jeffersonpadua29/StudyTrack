@@ -1,15 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import {
-  ArrowUpRight,
-  Copy,
-  GraduationCap,
-  Plus,
-  RefreshCw,
-  Users,
-} from "lucide-react";
+import { Copy, Plus, RefreshCw, Users } from "lucide-react";
 import { useLiveUpdates } from "../lib/liveUpdates";
 import ClassPosts from "./ClassPosts";
+import { TaskDetails } from "../components/TaskDetails";
+import type { Status } from "../types";
 import {
   Avatar,
   Badge,
@@ -20,6 +15,7 @@ import {
   PageHeading,
   SearchInput,
 } from "../components/ui";
+import ClassCard from "../components/ClassCard";
 import { useApp } from "../state/AppContext";
 import { dateKey, displayDate } from "../lib/dates";
 import {
@@ -164,7 +160,7 @@ export function OnlineClasses() {
           <Icon icon={Users} /> Join class
         </button>
         <button className="btn primary" onClick={() => open("create")}>
-          <Icon icon={Plus} /> Create class
+          <Icon icon={Plus} /> Add class
         </button>
       </PageHeading>
       <div className="toolbar">
@@ -204,38 +200,23 @@ export function OnlineClasses() {
       )}
       <div className="class-cards">
         {classes.map((item) => (
-          <article className="class-card" key={item.id}>
-            <div className="class-cover indigo">
-              <span className="class-symbol">
-                <GraduationCap size={24} aria-hidden="true" />
-              </span>
-            </div>
-            <div className="class-card-body">
-              <div className="row between">
-                <Badge>{roleLabel(item.role)}</Badge>
-                {item.pending > 0 && (
-                  <Link
-                    className="text-link"
-                    to={`/classes/${item.id}/members`}
-                  >
-                    {item.pending} to review
-                  </Link>
-                )}
-              </div>
-              <Link to={`/classes/${item.id}`}>
-                <h2>{item.name}</h2>
-              </Link>
-              {item.description && <p>{item.description}</p>}
-              <footer>
-                <span>
-                  {item.members} {item.members === 1 ? "member" : "members"}
-                </span>
-                <Link className="text-link" to={`/classes/${item.id}`}>
-                  Open class <ArrowUpRight size={15} aria-hidden="true" />
+          <ClassCard
+            key={item.id}
+            id={item.id}
+            name={item.name}
+            role={item.role}
+            description={item.description}
+            members={item.members}
+            complete={item.completed}
+            total={item.requirements}
+            action={
+              item.pending > 0 ? (
+                <Link className="text-link" to={`/classes/${item.id}/members`}>
+                  Review requests ({item.pending})
                 </Link>
-              </footer>
-            </div>
-          </article>
+              ) : undefined
+            }
+          />
         ))}
       </div>
       {!loading &&
@@ -361,13 +342,26 @@ export function OnlineClass({ id, tab }: { id: string; tab: string }) {
   const [settings, setSettings] = useState(false);
   const [deleteName, setDeleteName] = useState("");
   const mutation = useRef(0);
-  const requirementReady = tab === "shared-tasks" && !!classroom;
-  useEffect(() => {
-    if (requirementReady && hash.startsWith("#requirement-"))
-      document
-        .getElementById(hash.slice(1))
-        ?.scrollIntoView({ block: "center" });
-  }, [requirementReady, hash]);
+  const requirement =
+    tab === "shared-tasks" && hash.startsWith("#requirement-")
+      ? classroom?.requirements.find(
+          (item) => item.id === hash.slice("#requirement-".length),
+        )
+      : undefined;
+  function closeDetails() {
+    navigate(`/classes/${id}/shared-tasks`, { replace: true });
+  }
+  function setProgress(item: Requirement, status: Status) {
+    void change(
+      "progress",
+      { requirementId: item.id, status },
+      status === "Completed"
+        ? "Task completed."
+        : status === "In Progress"
+          ? "Task started."
+          : "Task reopened.",
+    );
+  }
 
   useEffect(() => {
     let active = true;
@@ -637,59 +631,66 @@ export function OnlineClass({ id, tab }: { id: string; tab: string }) {
           )}
           {classroom.requirements.map((item) => (
             <article
-              className="panel shared-task"
+              className="panel requirement-row"
               key={item.id}
               id={`requirement-${item.id}`}
             >
-              <div className="row between wrap">
-                <h3>{item.title}</h3>
-                {canManage && (
-                  <button
-                    className="btn"
-                    disabled={busy}
-                    onClick={() => {
-                      setEditorError("");
-                      setEditor(item);
-                    }}
-                  >
-                    Edit requirement
-                  </button>
-                )}
-              </div>
-              <p>
-                {item.kind} · {item.priority ?? "Medium"} priority · Due{" "}
-                <time dateTime={item.due}>{displayDate(item.due)}</time>
-              </p>
-              {item.description && (
-                <p className="student-output">{item.description}</p>
-              )}
-              <label className="class-progress-control">
-                Your status
-                <select
-                  disabled={busy}
-                  value={item.status}
-                  onChange={(event) =>
-                    void change(
-                      "progress",
-                      { requirementId: item.id, status: event.target.value },
-                      "Progress saved.",
-                    )
-                  }
-                >
-                  <option>Pending</option>
-                  <option>In Progress</option>
-                  <option>Completed</option>
-                </select>
-              </label>
+              <input
+                type="checkbox"
+                aria-label={`${item.status === "Completed" ? "Reopen" : "Complete"} ${item.title}`}
+                checked={item.status === "Completed"}
+                disabled={busy || refreshing}
+                onChange={(event) =>
+                  setProgress(
+                    item,
+                    event.currentTarget.checked ? "Completed" : "Pending",
+                  )
+                }
+              />
               <Link
-                className="text-link"
-                to={`/planner?requirement=${item.id}`}
+                to={`#requirement-${item.id}`}
+                className="requirement-title"
               >
-                Plan study time
+                <strong>{item.title}</strong>
+                <span>
+                  {item.kind} · Due{" "}
+                  <time dateTime={item.due}>{displayDate(item.due)}</time>
+                </span>
               </Link>
+              <Badge tone={item.status === "Completed" ? "teal" : "indigo"}>
+                {item.status}
+              </Badge>
             </article>
           ))}
         </>
+      )}
+      {requirement && !editor && (
+        <TaskDetails
+          task={{
+            ...requirement,
+            subject: classroom.name,
+            type: requirement.kind,
+            priority: requirement.priority ?? "Medium",
+          }}
+          close={closeDetails}
+          busy={busy || refreshing}
+          error={error}
+          onStatus={(status) => setProgress(requirement, status)}
+          edit={
+            canManage
+              ? () => {
+                  closeDetails();
+                  setEditorError("");
+                  setEditor(requirement);
+                }
+              : undefined
+          }
+          plan={
+            <Link className="btn" to={`/planner?requirement=${requirement.id}`}>
+              Plan study time
+            </Link>
+          }
+        />
       )}
       {tab === "members" && (
         <>
@@ -778,9 +779,16 @@ export function OnlineClass({ id, tab }: { id: string; tab: string }) {
             </button>
           </div>
           {classroom.leaderboard.length ? (
-            <ol className="class-rankings">
+            <ol className="class-rankings class-podium">
               {classroom.leaderboard.map((member, index) => (
-                <li className="class-request-row" key={member.id}>
+                <li
+                  className={
+                    index < 3
+                      ? "class-request-row podium-place"
+                      : "class-request-row"
+                  }
+                  key={member.id}
+                >
                   <span>
                     <strong>
                       {index + 1}. {member.name}

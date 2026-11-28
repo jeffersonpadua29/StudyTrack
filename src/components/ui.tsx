@@ -229,7 +229,7 @@ export function TaskRow({
   task: Task;
   compact?: boolean;
 }) {
-  const { editTask } = useApp();
+  const { viewTask } = useApp();
   const { toggle } = useTaskActions();
   const overdue = isOverdue(task);
   return (
@@ -239,6 +239,7 @@ export function TaskRow({
       <button
         className={`task-check ${task.status === "Completed" ? "checked" : ""}`}
         aria-label={`${task.status === "Completed" ? "Reopen" : "Complete"} ${task.title}`}
+        aria-pressed={task.status === "Completed"}
         onClick={() => toggle(task)}
       >
         {task.status === "Completed" ? (
@@ -247,7 +248,7 @@ export function TaskRow({
           <Circle size={10} />
         ) : null}
       </button>
-      <button className="task-info" onClick={() => editTask(task)}>
+      <button className="task-info" onClick={() => viewTask(task.id)}>
         <strong>{task.title}</strong>
         <Subject name={task.subject} />
       </button>

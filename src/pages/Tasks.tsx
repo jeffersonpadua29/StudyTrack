@@ -16,7 +16,7 @@ import {
 } from "../components/ui";
 import { isOverdue, dueLabel } from "../lib/dates";
 export default function Tasks() {
-  const { data, editTask, online } = useApp();
+  const { data, viewTask, online } = useApp();
   const shared = useSharedWork(online);
   const work: (Task & { shared?: boolean })[] = [
     ...data.tasks,
@@ -62,10 +62,10 @@ export default function Tasks() {
           : a.due.localeCompare(b.due),
     );
   return (
-    <>
+    <div className="work-page">
       <PageHeading
         title="My Work"
-        description="Big goals start with small steps. See your personal tasks and class requirements together."
+        description="See your personal tasks and class requirements together."
       >
         <AddTaskButton />
       </PageHeading>
@@ -201,7 +201,7 @@ export default function Tasks() {
                 <button
                   className="task-card"
                   key={t.id}
-                  onClick={() => editTask(t)}
+                  onClick={() => viewTask(t.id)}
                 >
                   <div>
                     <Badge tone={t.priority === "High" ? "rose" : "neutral"}>
@@ -242,7 +242,7 @@ export default function Tasks() {
       <p className="results-count">
         {filtered.length} {filtered.length === 1 ? "task" : "tasks"} shown
       </p>
-    </>
+    </div>
   );
 }
 

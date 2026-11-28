@@ -92,12 +92,12 @@
   width: 44px;
   height: 44px;
   border-radius: 12px;
-  background: #eee9fa;
-  color: #4c3d88;
+  background: var(--st-accent-surface);
+  color: var(--st-accent);
 }
 .tutor-symbol.mint {
-  background: #ddf3e8;
-  color: #165e48;
+  background: var(--st-success-surface);
+  color: var(--st-success);
 }
 .tutor-modes {
   padding: 0;
@@ -135,9 +135,9 @@
   cursor: pointer;
 }
 .tutor-mode:has(:checked) {
-  background: #eee9fa;
+  background: var(--st-accent-surface);
   border-color: var(--primary);
-  color: #463580;
+  color: var(--st-accent);
 }
 .tutor-mode:has(:focus-visible) {
   outline: 2px solid var(--primary);
@@ -147,7 +147,7 @@
   padding: 5px 11px;
   border: 1px dashed #b4adca;
   border-radius: 9px;
-  background: #faf8fe;
+  background: var(--st-background);
 }
 .tutor-attachment summary {
   min-height: 44px;
@@ -165,7 +165,7 @@
   padding: 6px 10px;
   border: 1px solid var(--control-border);
   border-radius: 6px;
-  background: white;
+  background: var(--st-surface);
   color: var(--text);
   cursor: pointer;
 }
@@ -189,10 +189,10 @@
   min-height: 180px;
   padding: 18px;
   text-align: center;
-  color: #6756a4;
+  color: var(--st-accent);
   border: 1px solid var(--border);
   border-radius: 11px;
-  background: #f8f6fc;
+  background: var(--st-background);
 }
 .tutor-result-body {
   display: grid;
@@ -210,8 +210,8 @@
   padding: 9px 12px;
   border: 1px solid #b4dac9;
   border-radius: 8px;
-  color: #204b3e;
-  background: #eefaf4;
+  color: var(--st-success);
+  background: var(--st-success-surface);
 }
 .tutor-highlights {
   display: grid;

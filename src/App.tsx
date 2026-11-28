@@ -2,6 +2,7 @@ import { Routes, Route, Navigate, Link } from "react-router-dom";
 import { useApp } from "./state/AppContext";
 import Layout from "./components/Layout";
 import TaskEditor from "./components/TaskEditor";
+import { PersonalTaskDetails } from "./components/TaskDetails";
 import { Empty } from "./components/ui";
 import Dashboard from "./pages/Dashboard";
 import Tasks from "./pages/Tasks";
@@ -73,6 +74,7 @@ export default function App() {
           />
         </Route>
       </Routes>
+      {data.signedIn && !taskEditor && <PersonalTaskDetails />}
       {taskEditor && (
         <TaskEditor key={taskEditor === "new" ? "new" : taskEditor.id} />
       )}
