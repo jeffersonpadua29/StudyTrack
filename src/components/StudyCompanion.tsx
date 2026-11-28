@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useApp } from "../state/AppContext";
 
-const faces = { owl: "🦉", cat: "🐱", dog: "🐶" };
 const spotifyLink =
   /https:\/\/open\.spotify\.com\/(track|playlist|album)\/([a-zA-Z0-9]{22})(?=[?\s#]|$)/;
 
@@ -73,14 +72,16 @@ export default function StudyCompanion() {
             top: position.y,
             moved: false,
           };
-          event.currentTarget.setPointerCapture(event.pointerId);
         }}
         onPointerMove={(event) => {
-          if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+          if (!(event.buttons & 1)) return;
           const start = drag.current;
           const dx = event.clientX - start.x;
           const dy = event.clientY - start.y;
           if (!start.moved && Math.hypot(dx, dy) < 6) return;
+          if (!event.currentTarget.hasPointerCapture(event.pointerId)) {
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }
           start.moved = true;
           setRoam(false);
           setPosition({
@@ -92,7 +93,13 @@ export default function StudyCompanion() {
           if (event.detail === 0 || !drag.current.moved) setOpen(!open);
         }}
       >
-        <span aria-hidden="true">{faces[character]}</span>
+        <span className="pet-art" data-character={character} aria-hidden="true">
+          <span className="pet-face">
+            <i />
+            <i />
+            <b />
+          </span>
+        </span>
       </button>
       {(open || music) && (
         <div className="companion-chat panel" hidden={!open}>

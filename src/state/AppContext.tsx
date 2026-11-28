@@ -11,7 +11,12 @@ import {
 import type { AppData, Task } from "../types";
 import { loadDemo, saveDemo } from "../services/demoRepository";
 import { dateKey } from "../lib/dates";
-import { loadWorkspace, saveWorkspace } from "../services/cloud";
+import {
+  AccountFunctionError,
+  loadWorkspace,
+  saveWorkspace,
+} from "../services/cloud";
+import { mergeWorkspace } from "../lib/mergeWorkspace";
 import { signOutAccount } from "../services/firebase";
 import { useLiveUpdates } from "../lib/liveUpdates";
 interface Context {
@@ -47,6 +52,8 @@ export function AppProvider({
   const revision = useRef(online?.revision || "");
   const inFlight = useRef(false);
   const workspaceVersion = useRef(0);
+  const conflictRetries = useRef(0);
+  const reconnectRetry = useRef(false);
   const update = useCallback((fn: (prev: AppData) => AppData) => {
     workspaceVersion.current++;
     setData(fn);
@@ -78,7 +85,7 @@ export function AppProvider({
       }
     },
     !!userId && data === saved,
-    10000,
+    6000,
   );
   useEffect(() => {
     if (userId) return;
@@ -90,22 +97,57 @@ export function AppProvider({
   useEffect(() => {
     if (!userId || !saving || inFlight.current) return;
     inFlight.current = true;
-    saveWorkspace(userId, data, revision.current).then(
-      (next) => {
-        revision.current = next;
-        inFlight.current = false;
+    async function sync(accountId: string) {
+      try {
+        revision.current = await saveWorkspace(
+          accountId,
+          data,
+          revision.current,
+        );
+        conflictRetries.current = 0;
+        reconnectRetry.current = false;
         setSaved(data);
-      },
-      (failure: unknown) => {
-        inFlight.current = false;
+      } catch (error) {
+        let failure = error;
+        if (error instanceof AccountFunctionError && error.status === 409) {
+          if (conflictRetries.current < 3) {
+            try {
+              conflictRetries.current++;
+              const snapshot = await loadWorkspace(accountId);
+              const latest = { ...snapshot.data, signedIn: true };
+              revision.current = snapshot.revision;
+              setData((pending) => mergeWorkspace(saved, pending, latest));
+              setSaved(latest);
+              return;
+            } catch (reloadError) {
+              failure = reloadError;
+            }
+          } else {
+            failure = new Error(
+              "Another device is still saving. Try syncing again in a moment.",
+            );
+          }
+        }
+        reconnectRetry.current =
+          failure instanceof AccountFunctionError &&
+          (failure.status === undefined || failure.status >= 500);
         setStorageError(
           failure instanceof Error
             ? failure.message
             : "Workspace could not sync.",
         );
-      },
-    );
+      } finally {
+        inFlight.current = false;
+      }
+    }
+    void sync(userId);
   }, [data, saved, userId, saving]);
+  useLiveUpdates(
+    () => {
+      if (reconnectRetry.current) setStorageError("");
+    },
+    !!userId && !!storageError && data !== saved,
+  );
   useEffect(() => {
     if (!userId || data === saved) return;
     const confirmLeave = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -119,7 +161,10 @@ export function AppProvider({
     }
   }, [message]);
   const toast = useCallback((value: string) => setMessage(value), []);
-  const retrySave = useCallback(() => setStorageError(""), []);
+  const retrySave = useCallback(() => {
+    conflictRetries.current = 0;
+    setStorageError("");
+  }, []);
   const signOut = useCallback(async () => {
     if (!userId) {
       setData((prev) => ({ ...prev, signedIn: false }));

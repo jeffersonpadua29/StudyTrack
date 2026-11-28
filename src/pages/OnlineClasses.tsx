@@ -1,3 +1,4 @@
+import ClassLeaderboard from "../components/ClassLeaderboard";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Copy, Plus, RefreshCw, Users } from "lucide-react";
@@ -744,8 +745,11 @@ export function OnlineClass({ id, tab }: { id: string; tab: string }) {
             <h2>Class members</h2>
             {classroom.members.map((member) => (
               <div className="member-row" key={member.id}>
-                <Avatar name={member.name} />
-                <strong>{member.name}</strong>
+                <Avatar name={member.name} image={member.avatar} />
+                <strong>
+                  {member.name}
+                  {member.you && " (you)"}
+                </strong>
                 <Badge>{roleLabel(member.role)}</Badge>
               </div>
             ))}
@@ -778,30 +782,14 @@ export function OnlineClass({ id, tab }: { id: string; tab: string }) {
               {classroom.ranked ? "Leave leaderboard" : "Join leaderboard"}
             </button>
           </div>
-          {classroom.leaderboard.length ? (
-            <ol className="class-rankings class-podium">
-              {classroom.leaderboard.map((member, index) => (
-                <li
-                  className={
-                    index < 3
-                      ? "class-request-row podium-place"
-                      : "class-request-row"
-                  }
-                  key={member.id}
-                >
-                  <span>
-                    <strong>
-                      {index + 1}. {member.name}
-                    </strong>
-                    {member.you && " (you)"}
-                  </span>
-                  <Badge tone="indigo">{member.points} pts</Badge>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p>No participants yet.</p>
-          )}
+          <ClassLeaderboard
+            participants={classroom.leaderboard.map((member) => ({
+              ...member,
+              avatar: classroom.members.find(
+                (profile) => profile.id === member.id,
+              )?.avatar,
+            }))}
+          />
         </section>
       )}
       {!classTabs.some(([key]) => key === tab) && (

@@ -40,12 +40,12 @@ export default function StudentSupport() {
     <>
       <PageHeading
         title="Student support"
-        description="Get help with a lesson, make a study plan, or find someone to talk to."
+        description="Choose what you need for your next study session."
       />
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="support-toolbox">
         <nav
           aria-label="Student support tools"
-          className="student-nav flex flex-wrap gap-2"
+          className="student-nav support-tools"
         >
           {sections.map(({ id, label, icon: Icon }) => (
             <Link
@@ -59,7 +59,7 @@ export default function StudentSupport() {
           ))}
         </nav>
         <Link className="btn" to="?tool=wellbeing#companion">
-          <Character aria-hidden="true" size={18} /> {companion.name}
+          <Character aria-hidden="true" size={18} /> Customize {companion.name}
         </Link>
       </div>
       {active === "tutor" && <Tutor />}

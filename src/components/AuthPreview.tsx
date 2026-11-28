@@ -1,4 +1,4 @@
-import { useRef } from "react";
+﻿import { useEffect, useState } from "react";
 import {
   CalendarDays,
   ChevronLeft,
@@ -37,38 +37,54 @@ const features = [
 
 const previews = [
   {
-    title: "Today",
-    description: "See what’s due and what you’ve planned.",
-    rows: [
-      ["Due today", "Submit the interface proposal"],
-      ["Tomorrow", "Review database normalization"],
-      ["4:00 PM", "Study session"],
-    ],
+    image: "overview",
+    title: "Overview",
+    description: "See upcoming deadlines and personal progress.",
   },
   {
+    image: "classes",
     title: "My classes",
-    description: "Find shared work and see your own progress.",
-    rows: [
-      ["Web Development", "3 of 5 requirements complete"],
-      ["Database Systems", "1 of 4 requirements complete"],
-    ],
+    description: "Find your private class spaces and shared coursework.",
   },
   {
+    image: "planner",
     title: "Study planner",
-    description: "Make time for each assignment.",
-    rows: [
-      ["Monday, 4:00 PM", "Draft project wireframes"],
-      ["Wednesday, 2:00 PM", "Practice SQL queries"],
-      ["Friday, 3:30 PM", "Review before the quiz"],
-    ],
+    description: "See your study sessions on a weekly calendar.",
+  },
+  {
+    image: "focus",
+    title: "Focus timer",
+    description: "Alternate focused study with short and long breaks.",
   },
 ];
 
 export default function AuthPreview({ brand }: { brand?: ReactNode }) {
-  const track = useRef<HTMLDivElement>(null);
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [reduced, setReduced] = useState(true);
+
+  useEffect(() => {
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setReduced(preference.matches);
+    sync();
+    preference.addEventListener("change", sync);
+    return () => preference.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
+    if (paused || hovered || focused || reduced) return;
+    const timer = window.setTimeout(() => {
+      setIndex((current) => (current + 1) % previews.length);
+    }, 6500);
+    return () => window.clearTimeout(timer);
+  }, [index, paused, hovered, focused, reduced]);
+
   function move(direction: number) {
-    const element = track.current;
-    if (element) element.scrollBy({ left: element.clientWidth * direction });
+    setIndex(
+      (current) => (current + direction + previews.length) % previews.length,
+    );
   }
 
   return (
@@ -101,10 +117,30 @@ export default function AuthPreview({ brand }: { brand?: ReactNode }) {
           </li>
         ))}
       </ul>
-      <div>
+      <section
+        aria-label="Workspace screenshots"
+        onPointerEnter={(event) => {
+          if (event.pointerType === "mouse") setHovered(true);
+        }}
+        onPointerLeave={() => setHovered(false)}
+        onFocus={() => setFocused(true)}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget))
+            setFocused(false);
+        }}
+      >
         <div className="auth-preview-heading">
           <h2>Preview your workspace</h2>
           <div className="auth-preview-controls">
+            {!reduced && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setPaused(!paused)}
+              >
+                {paused ? "Resume" : "Pause"}
+              </button>
+            )}
             <button
               type="button"
               className="icon-btn"
@@ -123,32 +159,29 @@ export default function AuthPreview({ brand }: { brand?: ReactNode }) {
             </button>
           </div>
         </div>
-        <div
-          className="auth-preview-track"
-          ref={track}
-          tabIndex={0}
-          aria-label="Feature previews with sample coursework"
-        >
-          {previews.map((preview) => (
-            <section
-              className="auth-preview-slide"
-              key={preview.title}
-              aria-label={preview.title}
-            >
-              <h3>{preview.title}</h3>
-              <p>{preview.description}</p>
-              <dl>
-                {preview.rows.map(([label, detail]) => (
-                  <div key={label}>
-                    <dt>{label}</dt>
-                    <dd>{detail}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          ))}
+        <div className="auth-preview-frame">
+          <div
+            className="auth-preview-track"
+            style={{ transform: `translateX(-${index * 100}%)` }}
+          >
+            {previews.map((preview, position) => (
+              <figure
+                className="auth-preview-slide"
+                key={preview.image}
+                aria-hidden={position !== index}
+              >
+                <img
+                    src={`${import.meta.env?.BASE_URL ?? "/"}previews/${preview.image}.png`}
+                  width={1120}
+                  height={700}
+                  alt={preview.description}
+                />
+                <figcaption>{preview.title}</figcaption>
+              </figure>
+            ))}
+          </div>
         </div>
-      </div>
+      </section>
     </aside>
   );
 }

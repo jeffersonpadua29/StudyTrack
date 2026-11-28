@@ -1,7 +1,7 @@
-:root {
+﻿:root {
   /* StudyTrack theme and compatibility aliases for existing components. */
   color-scheme: light dark;
-  --st-background: #f5efe7;
+  --st-background: #f8f4ef;
   --st-surface: #fffdf9;
   --st-text: #30251e;
   --st-accent: #8a4509;
@@ -82,8 +82,8 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --st-background: #211a16;
-    --st-surface: #2d241e;
+    --st-background: #302620;
+    --st-surface: #40332a;
     --st-text: #faf0e6;
     --st-accent: #ffbd7d;
     --st-success: #81d6ad;

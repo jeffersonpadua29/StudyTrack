@@ -46,7 +46,13 @@ export type ClassDetails = {
   role: Role;
   ranked: boolean;
   code: string | null;
-  members: { id: string; name: string; role: Role }[];
+  members: {
+    id: string;
+    name: string;
+    role: Role;
+    avatar?: string;
+    you?: boolean;
+  }[];
   requests: { id: string; name: string }[];
   posts?: ClassPost[];
   requirements: Requirement[];

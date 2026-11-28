@@ -23,10 +23,12 @@ export function useLiveUpdates(
     const timer = window.setInterval(tick, interval);
     document.addEventListener("visibilitychange", tick);
     window.addEventListener("online", tick);
+    window.addEventListener("focus", tick);
     return () => {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", tick);
       window.removeEventListener("online", tick);
+      window.removeEventListener("focus", tick);
     };
   }, [active, interval]);
 }

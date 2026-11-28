@@ -1,3 +1,4 @@
+import { useNotifications } from "../state/useNotifications";
 import { useState } from "react";
 import {
   NavLink,
@@ -57,7 +58,8 @@ export default function Layout() {
   const [q, setQ] = useState("");
   const navigate = useNavigate();
   const location = useLocation();
-  const unread = data.notifications.filter((n) => !n.read).length;
+  const inbox = useNotifications();
+  const unread = inbox.items.filter((n) => !n.read).length;
   const title = location.pathname.startsWith("/classes/")
     ? "Class workspace"
     : groups.flatMap((g) => g.items).find((i) => i.to === location.pathname)
@@ -237,7 +239,7 @@ export default function Layout() {
               )}
             </div>
           )}
-          <Outlet />
+          <Outlet context={inbox} />
           <StudyCompanion />
         </main>
         <footer className="app-footer">

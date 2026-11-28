@@ -1,3 +1,4 @@
+import ClassLeaderboard from "../components/ClassLeaderboard";
 import { useState } from "react";
 import { Link, NavLink, useParams, useNavigate } from "react-router-dom";
 import { Plus, Users, Copy, Pin, Trash2, Settings } from "lucide-react";
@@ -595,8 +596,8 @@ function PrivateClassWorkspace() {
               ? "Only you have access to this private workspace class."
               : "Class rankings include sample classmates in demo mode."}
           </p>
-          <ol className="class-rankings">
-            {[
+          <ClassLeaderboard
+            participants={[
               ...members.map((member) => ({
                 id: member.id,
                 name: member.name,
@@ -617,17 +618,8 @@ function PrivateClassWorkspace() {
                     },
                   ]
                 : []),
-            ]
-              .sort((a, b) => b.points - a.points)
-              .map((member, index) => (
-                <li className="class-request-row" key={member.id}>
-                  <span>
-                    {index + 1}. {member.name}
-                  </span>
-                  <Badge tone="indigo">{member.points} pts</Badge>
-                </li>
-              ))}
-          </ol>
+            ].sort((a, b) => b.points - a.points)}
+          />
         </section>
       )}
       {!tabs.includes(tab) && (
