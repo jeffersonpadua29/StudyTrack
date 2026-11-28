@@ -1,0 +1,19 @@
+:root {
+  --primary: #4f46e5;
+  --text: #263147;
+  --muted: #758095;
+  --bg: #f8f9fc;
+  --surface: #ffffff;
+  --border: #e7eaf1;
+  --control-border: #d7dce6;
+  --danger: #bc405b;
+  --success: #167767;
+  --warning: #8b631b;
+  --radius: 8px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+}

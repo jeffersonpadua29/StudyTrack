@@ -1,0 +1,533 @@
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  BookOpen,
+  ArrowRight,
+  Check,
+  Upload,
+  LogOut,
+  ShieldCheck,
+} from "lucide-react";
+import { useApp } from "../state/AppContext";
+import { Avatar, Field, Modal, PageHeading } from "../components/ui";
+import { createSeed } from "../data/seed";
+export function Profile() {
+  const { data, update, toast } = useApp();
+  const [avatar, setAvatar] = useState(data.profile.avatar);
+  const [error, setError] = useState("");
+  return (
+    <>
+      <PageHeading
+        title="Your profile"
+        description="A familiar face in your academic community."
+      />
+      <section className="panel settings-panel">
+        <form
+          className="form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            const name = String(f.get("name")).trim();
+            if (!name) {
+              setError("Enter your name.");
+              return;
+            }
+            update((d) => ({
+              ...d,
+              profile: {
+                ...d.profile,
+                name,
+                email: String(f.get("email")),
+                university: String(f.get("university")),
+                course: String(f.get("course")),
+                year: String(f.get("year")),
+                avatar,
+              },
+              notes: d.notes.map((n) =>
+                n.author === d.profile.name ? { ...n, author: name } : n,
+              ),
+              announcements: d.announcements.map((a) =>
+                a.author === d.profile.name ? { ...a, author: name } : a,
+              ),
+            }));
+            toast("Profile updated.");
+          }}
+        >
+          <div className="profile-photo">
+            <Avatar name={data.profile.name} image={avatar} size="large" />
+            <div>
+              <h2>Profile picture</h2>
+              <p className="helper">JPG, PNG, or WebP. Up to 1 MB.</p>
+              <label className="btn small upload-btn">
+                <Upload size={15} />
+                Upload photo
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    if (
+                      file.size > 1024 * 1024 ||
+                      !["image/png", "image/jpeg", "image/webp"].includes(
+                        file.type,
+                      )
+                    ) {
+                      setError(
+                        "Choose a JPG, PNG, or WebP image smaller than 1 MB.",
+                      );
+                      return;
+                    }
+                    setError("");
+                    const reader = new FileReader();
+                    reader.onload = () => setAvatar(String(reader.result));
+                    reader.onerror = () =>
+                      setError("Image could not be read. Try another file.");
+                    reader.readAsDataURL(file);
+                  }}
+                />
+              </label>
+              {avatar && (
+                <button
+                  className="btn small"
+                  type="button"
+                  onClick={() => setAvatar("")}
+                >
+                  Remove photo
+                </button>
+              )}
+            </div>
+          </div>
+          <div className="form-grid">
+            <Field label="Full name">
+              <input
+                name="name"
+                required
+                defaultValue={data.profile.name}
+                autoComplete="name"
+              />
+            </Field>
+            <Field label="Email address">
+              <input
+                name="email"
+                type="email"
+                required
+                defaultValue={data.profile.email}
+                autoComplete="email"
+              />
+            </Field>
+            <Field label="University">
+              <input name="university" defaultValue={data.profile.university} />
+            </Field>
+            <Field label="Course">
+              <input name="course" defaultValue={data.profile.course} />
+            </Field>
+            <Field label="Year level">
+              <select name="year" defaultValue={data.profile.year}>
+                {[
+                  "1st year",
+                  "2nd year",
+                  "3rd year",
+                  "4th year",
+                  "Graduate student",
+                ].map((y) => (
+                  <option key={y}>{y}</option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="modal-actions">
+            <button className="btn primary">Save profile</button>
+          </div>
+        </form>
+      </section>
+    </>
+  );
+}
+export function Settings() {
+  const { data, update, toast } = useApp();
+  const [reset, setReset] = useState(false);
+  const navigate = useNavigate();
+  const toggles = [
+    {
+      key: "deadlines" as const,
+      title: "Deadline reminders",
+      desc: "Keep approaching due dates on your radar.",
+    },
+    {
+      key: "announcements" as const,
+      title: "Class announcements",
+      desc: "Stay informed when your instructors post updates.",
+    },
+    {
+      key: "reminders" as const,
+      title: "Peer reminders",
+      desc: "Receive study reminders from your classmates.",
+    },
+    {
+      key: "progress" as const,
+      title: "Share my class progress",
+      desc: "Allow classmates to see your completion progress.",
+    },
+    {
+      key: "leaderboard" as const,
+      title: "Join the leaderboard",
+      desc: "Include your name and points in the demo rankings.",
+    },
+  ];
+  return (
+    <>
+      <PageHeading
+        title="Settings"
+        description="Make this workspace work for you."
+      />
+      <div className="settings-layout">
+        <section className="panel settings-panel">
+          <div className="panel-padding">
+            <h2>Notifications & privacy</h2>
+            <p className="helper">
+              Preferences are saved locally. Email and push delivery require the
+              future backend.
+            </p>
+          </div>
+          {toggles.map((t) => (
+            <div className="setting-row" key={t.key}>
+              <div>
+                <strong id={`${t.key}-label`}>{t.title}</strong>
+                <p>{t.desc}</p>
+              </div>
+              <button
+                role="switch"
+                aria-checked={data.settings[t.key]}
+                aria-labelledby={`${t.key}-label`}
+                className={`switch ${data.settings[t.key] ? "on" : ""}`}
+                onClick={() => {
+                  update((d) => ({
+                    ...d,
+                    settings: { ...d.settings, [t.key]: !d.settings[t.key] },
+                  }));
+                  toast("Preference saved.");
+                }}
+              >
+                <span />
+              </button>
+            </div>
+          ))}
+          <div className="setting-row">
+            <div>
+              <strong>Daily study capacity</strong>
+              <p>Days above this limit are flagged in your planner.</p>
+            </div>
+            <select
+              aria-label="Daily study capacity"
+              value={data.settings.dailyHours}
+              onChange={(e) => {
+                update((d) => ({
+                  ...d,
+                  settings: {
+                    ...d.settings,
+                    dailyHours: Number(e.target.value),
+                  },
+                }));
+                toast("Daily study capacity updated.");
+              }}
+            >
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((h) => (
+                <option key={h} value={h}>
+                  {h} hours
+                </option>
+              ))}
+            </select>
+          </div>
+        </section>
+        <section className="panel settings-panel space-top panel-padding">
+          <h2>Demo account</h2>
+          <p className="helper">
+            This frontend uses browser storage. It does not create real
+            accounts, send email, or sync with other students.
+          </p>
+          <div className="row wrap">
+            <Link className="btn" to="/profile">
+              Edit profile
+            </Link>
+            <button
+              className="btn"
+              onClick={() => {
+                update((d) => ({ ...d, signedIn: false }));
+                navigate("/login");
+              }}
+            >
+              <LogOut size={16} />
+              Leave demo
+            </button>
+            <button className="btn danger" onClick={() => setReset(true)}>
+              Reset demo data
+            </button>
+          </div>
+        </section>
+      </div>
+      {reset && (
+        <Modal
+          title="Reset this demo workspace?"
+          onClose={() => setReset(false)}
+        >
+          <div className="form">
+            <p>
+              This removes your locally created tasks, notes, classes, sessions,
+              and profile changes, then restores the sample data.
+            </p>
+            <div className="modal-actions">
+              <button className="btn" onClick={() => setReset(false)}>
+                Keep my changes
+              </button>
+              <button
+                className="btn danger"
+                onClick={() => {
+                  update(() => createSeed());
+                  setReset(false);
+                  toast("Demo workspace reset.");
+                  navigate("/");
+                }}
+              >
+                Reset demo
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+export function Auth({
+  mode,
+}: {
+  mode: "login" | "register" | "forgot" | "setup";
+}) {
+  const { data, update, toast } = useApp();
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const title = {
+    login: "Welcome back.",
+    register: "Make room for progress.",
+    forgot: "Let’s get you back in.",
+    setup: "Make yourself at home.",
+  }[mode];
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    setBusy(true);
+    await new Promise((r) => setTimeout(r, 350));
+    setBusy(false);
+    if (mode === "forgot") {
+      setSent(true);
+      return;
+    }
+    update((d) => ({
+      ...d,
+      signedIn: true,
+      profile: {
+        ...d.profile,
+        ...(mode === "register" || mode === "setup"
+          ? { name: String(f.get("name")).trim() }
+          : {}),
+        ...(mode === "register" ? { email: String(f.get("email")) } : {}),
+        ...(mode === "setup"
+          ? {
+              university: String(f.get("university")),
+              course: String(f.get("course")),
+            }
+          : {}),
+      },
+    }));
+    toast(
+      mode === "register"
+        ? "Demo profile created."
+        : "Welcome to your demo workspace.",
+    );
+    navigate(mode === "register" ? "/setup" : "/");
+  }
+  return (
+    <div className="auth-page">
+      <aside className="auth-story">
+        <Link to="/" className="brand">
+          <span className="brand-icon">
+            <BookOpen size={22} />
+          </span>
+          studytrack.
+        </Link>
+        <div>
+          <span className="auth-caption">
+            A little structure for student life
+          </span>
+          <h1>
+            Your goals.
+            <br />
+            Your people.
+            <br />
+            Your next chapter.
+          </h1>
+          <p>
+            Keep your coursework in order and your time in balance. Make
+            progress, together.
+          </p>
+          <div className="auth-example">
+            <span>
+              <Check size={17} />
+              Finish project wireframes
+            </span>
+            <span>
+              <Check size={17} />
+              Plan the week ahead
+            </span>
+            <span className="unfinished">
+              <span />
+              Leave a little room to breathe
+            </span>
+          </div>
+        </div>
+        <small>Built for the way students actually study.</small>
+      </aside>
+      <main className="auth-main">
+        <div className="auth-form">
+          <span className="auth-logo">
+            <BookOpen size={28} />
+          </span>
+          <h1>{title}</h1>
+          <p className="muted">
+            {mode === "forgot"
+              ? "Enter your email to preview the password recovery flow."
+              : mode === "setup"
+                ? "Tell your classmates a little about yourself."
+                : "Your academic workspace is ready when you are."}
+          </p>
+          <div className="demo-notice">
+            <ShieldCheck size={18} />
+            <span>
+              Frontend demo. No real account or password is created. Use sample
+              details.
+            </span>
+          </div>
+          {sent ? (
+            <div className="success-message">
+              <Check size={28} />
+              <h2>Recovery preview complete</h2>
+              <p>
+                No email was sent. Password recovery will be enabled when the
+                Express authentication API is connected.
+              </p>
+              <Link className="btn primary" to="/login">
+                Back to sign in
+              </Link>
+            </div>
+          ) : (
+            <form onSubmit={submit} className="form">
+              {(mode === "register" || mode === "setup") && (
+                <Field label="Full name">
+                  <input
+                    required
+                    name="name"
+                    autoComplete="name"
+                    defaultValue={mode === "setup" ? data.profile.name : ""}
+                  />
+                </Field>
+              )}
+              {mode !== "setup" && (
+                <Field label="Email address">
+                  <input
+                    required
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="you@university.edu"
+                  />
+                </Field>
+              )}
+              {(mode === "login" || mode === "register") && (
+                <Field
+                  label="Demo password"
+                  hint={
+                    mode === "register"
+                      ? "At least 8 characters. This value is never saved."
+                      : undefined
+                  }
+                >
+                  <input
+                    required
+                    name="password"
+                    type="password"
+                    minLength={mode === "register" ? 8 : 1}
+                    autoComplete={
+                      mode === "register" ? "new-password" : "current-password"
+                    }
+                  />
+                </Field>
+              )}
+              {mode === "setup" && (
+                <>
+                  <Field label="University">
+                    <input
+                      name="university"
+                      required
+                      defaultValue={data.profile.university}
+                    />
+                  </Field>
+                  <Field label="Course">
+                    <input
+                      name="course"
+                      required
+                      defaultValue={data.profile.course}
+                    />
+                  </Field>
+                </>
+              )}
+              {mode === "login" && (
+                <Link className="text-link auth-forgot" to="/forgot-password">
+                  Forgot password?
+                </Link>
+              )}
+              <button className="btn primary full" disabled={busy}>
+                {busy
+                  ? "Opening workspace..."
+                  : mode === "login"
+                    ? "Sign in to demo"
+                    : mode === "register"
+                      ? "Create demo profile"
+                      : mode === "forgot"
+                        ? "Preview recovery"
+                        : "Save and continue"}
+                <ArrowRight size={16} />
+              </button>
+              {mode === "login" && (
+                <button
+                  type="button"
+                  className="btn full"
+                  onClick={() => {
+                    update((d) => ({ ...d, signedIn: true }));
+                    navigate("/");
+                  }}
+                >
+                  Explore demo workspace
+                </button>
+              )}
+            </form>
+          )}
+          <p className="auth-footer">
+            {mode === "login" ? (
+              <>
+                New here? <Link to="/register">Create a demo profile</Link>
+              </>
+            ) : (
+              <Link to="/login">Back to sign in</Link>
+            )}
+          </p>
+        </div>
+      </main>
+    </div>
+  );
+}
