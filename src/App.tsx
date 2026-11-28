@@ -8,23 +8,36 @@ import Tasks from "./pages/Tasks";
 import Classes, { ClassWorkspace } from "./pages/Classes";
 import Notes from "./pages/Notes";
 import Planner from "./pages/Planner";
+import StudentSupport from "./pages/StudentSupport";
 import { Leaderboard, Notifications } from "./pages/Community";
 import { Auth, Profile, Settings } from "./pages/Account";
 export default function App() {
-  const { data, taskEditor } = useApp();
+  const { data, taskEditor, online } = useApp();
   return (
     <>
       <Routes>
-        <Route path="/login" element={<Auth key="login" mode="login" />} />
-        <Route
-          path="/register"
-          element={<Auth key="register" mode="register" />}
-        />
-        <Route
-          path="/forgot-password"
-          element={<Auth key="forgot" mode="forgot" />}
-        />
-        <Route path="/setup" element={<Auth key="setup" mode="setup" />} />
+        {online &&
+          ["/login", "/register", "/forgot-password", "/setup"].map((path) => (
+            <Route
+              key={path}
+              path={path}
+              element={<Navigate to="/" replace />}
+            />
+          ))}
+        {!online && (
+          <>
+            <Route path="/login" element={<Auth key="login" mode="login" />} />
+            <Route
+              path="/register"
+              element={<Auth key="register" mode="register" />}
+            />
+            <Route
+              path="/forgot-password"
+              element={<Auth key="forgot" mode="forgot" />}
+            />
+            <Route path="/setup" element={<Auth key="setup" mode="setup" />} />
+          </>
+        )}
         <Route
           element={
             data.signedIn ? <Layout /> : <Navigate to="/login" replace />
@@ -33,6 +46,7 @@ export default function App() {
           <Route index element={<Dashboard />} />
           <Route path="tasks" element={<Tasks />} />
           <Route path="planner" element={<Planner />} />
+          <Route path="support" element={<StudentSupport />} />
           <Route path="classes" element={<Classes />} />
           <Route path="classes/:id" element={<ClassWorkspace />} />
           <Route path="classes/:id/:tab" element={<ClassWorkspace />} />

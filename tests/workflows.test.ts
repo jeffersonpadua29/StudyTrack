@@ -4,6 +4,7 @@ import { saveTask, saveSession, sessionError } from "../src/lib/operations.ts";
 import { createSeed } from "../src/data/seed.ts";
 import { dateKey, isOverdue, offsetDate } from "../src/lib/dates.ts";
 import { loadDemo, saveDemo } from "../src/services/demoRepository.ts";
+import { suggestSessions } from "../src/lib/studyPlan.ts";
 
 test("prefilled shared requirements are inserted, edits do not duplicate them", () => {
   const data = createSeed();
@@ -60,6 +61,48 @@ test("planner rejects overlapping sessions but permits adjacent sessions and edi
   assert.equal(sessionError([s], s), "");
   assert.match(sessionError([], { ...s, time: "23:30", hours: 1 }), /midnight/);
   assert.match(sessionError([], { ...s, title: "   " }), /title/);
+});
+test("study plans skip past slots, respect capacity and stop at the task deadline", () => {
+  const settings = {
+    now: new Date(2026, 10, 28, 17, 1),
+    deadline: "2026-11-30",
+    earliest: "16:00",
+    goal: "Review derivatives",
+    subject: "Calculus",
+    taskId: "exam",
+    minutes: 30,
+    count: 4,
+    dailyHours: 1,
+  };
+  const existing = [
+    {
+      id: "1",
+      title: "Earlier session",
+      date: "2026-11-28",
+      time: "17:00",
+      hours: 0.5,
+      subject: "Math",
+      taskId: "",
+    },
+    {
+      id: "2",
+      title: "Full day",
+      date: "2026-11-29",
+      time: "10:00",
+      hours: 1,
+      subject: "Math",
+      taskId: "",
+    },
+  ];
+  const plan = suggestSessions(settings, existing);
+  assert.deepEqual(
+    plan.map(({ date, time, taskId }) => [date, time, taskId]),
+    [
+      ["2026-11-28", "17:30", "exam"],
+      ["2026-11-30", "16:00", "exam"],
+    ],
+  );
+  for (const session of plan) assert.equal(sessionError(existing, session), "");
 });
 test("browser repository round trips edits and handles corrupted or unavailable storage", () => {
   const memory = new Map<string, string>();

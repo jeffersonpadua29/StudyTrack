@@ -54,6 +54,9 @@ export default function Dashboard() {
             day: "numeric",
           })}
         </span>
+        <Link className="btn" to="/support">
+          Student support
+        </Link>
         <AddTaskButton />
       </PageHeading>
       <div className="dashboard-overview">

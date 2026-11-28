@@ -1,0 +1,67 @@
+@layer theme, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+.student-tool {
+  min-width: 0;
+  padding: clamp(16px, 3vw, 26px);
+}
+.student-tool h2 {
+  margin: 0;
+}
+.student-tool.form,
+.student-tool .form {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+}
+.student-tool .form {
+  padding: 0;
+}
+.student-tool fieldset {
+  min-inline-size: 0;
+  border: 0;
+}
+.student-tool label:not(:has(input[type="radio"])),
+.auth-main .form > label {
+  display: grid;
+  gap: 0.375rem;
+  min-width: 0;
+}
+.student-tool input[type="file"] {
+  width: 100%;
+}
+.student-tool .btn,
+.student-nav .btn {
+  min-height: 44px;
+}
+.student-tool .helper {
+  font-size: 0.875rem;
+}
+.student-tool textarea {
+  resize: vertical;
+}
+.student-output {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+.student-nav .active {
+  border-color: currentColor;
+  color: var(--primary, #4f46e5);
+}
+.student-tool input[type="radio"] {
+  width: 1rem;
+  min-height: 1rem;
+  accent-color: var(--primary);
+}
+.student-tool progress {
+  height: 0.75rem;
+  width: 100%;
+  accent-color: #4f46e5;
+}
+.student-tool details summary {
+  cursor: pointer;
+  padding-block: 0.5rem;
+  font-weight: 600;
+}

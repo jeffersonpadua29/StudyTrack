@@ -1,0 +1,9 @@
+project_id = "studytrack"
+
+[functions.study-tutor]
+entrypoint = "./functions/study-tutor/index.js"
+verify_jwt = false
+
+[functions.student-workspace]
+entrypoint = "./functions/student-workspace/index.js"
+verify_jwt = false

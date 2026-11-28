@@ -1,101 +1,83 @@
-# StudyTrack
+﻿# StudyTrack
 
-A responsive academic productivity frontend built with **React, TypeScript, Vite, React Router, React Context, Axios, and Lucide**. The visual system uses locally bundled Geist fonts and plain CSS tokens.
+StudyTrack is a React and Vite student workspace. The frontend uses TypeScript and Tailwind CSS. The hosted tutor function uses JavaScript.
 
 ## Run locally
 
+Use Node 22.13+ or 24+. In PowerShell run:
+
 ```powershell
-npm.cmd install
+npm.cmd ci
 npm.cmd run dev
 ```
 
-Open the local URL printed by Vite (normally http://127.0.0.1:5173). On Windows, `npm.cmd` avoids PowerShell's restriction on `npm.ps1`. On other platforms, use `npm`.
+Without Firebase configuration, the app opens a browser-local demo. Choose **Student support** from the overview or sidebar to try a bilingual example quiz, build a plan, browse resources, or customize your companion.
+
+## 1. Set up the Firebase login
+
+1. In the [Firebase Console](https://console.firebase.google.com/), create or select a project. Open **Project settings → General → Your apps** and register a **Web** app.
+2. Open **Authentication → Sign-in method**. Enable **Email/Password** and **Google**. Select a project support email when enabling Google. [Firebase email/password setup](https://firebase.google.com/docs/auth/web/password-auth) and [Google sign-in setup](https://firebase.google.com/docs/auth/web/google-signin).
+3. Open **Authentication → Settings → Authorized domains**. Add `localhost` for testing and your production hostname when you deploy. Use `http://localhost:5173` locally with the command below.
+4. Create `.env.local` by copying [.env.example](.env.example). In that file, fill in these values from the Firebase web app configuration:
+
+   ```powershell
+   Copy-Item .env.example .env.local
+   ```
+
+   ```dotenv
+   VITE_FIREBASE_API_KEY=your-firebase-api-key
+   VITE_FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com
+   VITE_FIREBASE_PROJECT_ID=your-firebase-project-id
+   VITE_FIREBASE_APP_ID=your-firebase-web-app-id
+   ```
+
+5. Run `npm.cmd run dev -- --host localhost` and open the localhost URL Vite prints. Try **Create an account** or **Continue with Google**. Firebase lists successful sign-ins under **Authentication → Users**. With only Firebase configured, StudyTrack confirms sign-in and shows that the workspace database needs setup.
+
+## 2. Establish the Supabase Postgres database
+
+1. Create or select a project in the [Supabase Dashboard](https://supabase.com/dashboard). Install the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) and run these commands from the StudyTrack folder. The project ref is the identifier in your Supabase dashboard URL.
+
+   ```powershell
+   supabase login
+   supabase link --project-ref YOUR_SUPABASE_PROJECT_REF
+   supabase db push
+   ```
+
+2. Copy the Supabase project URL and **publishable key** from the project's **Connect** dialog into the same `.env.local` file.
+
+   ```dotenv
+   VITE_SUPABASE_URL=https://YOUR_SUPABASE_PROJECT_REF.supabase.co
+   VITE_SUPABASE_PUBLISHABLE_KEY=your-supabase-publishable-key
+   ```
+
+3. Set the Firebase project ID as a Supabase Edge Function secret. Match it exactly to `VITE_FIREBASE_PROJECT_ID`. Deploy the workspace function, which verifies Firebase tokens on the server before accessing Postgres.
+
+   ```powershell
+   supabase secrets set FIREBASE_PROJECT_ID=YOUR_FIREBASE_PROJECT_ID
+   supabase functions deploy student-workspace
+   ```
+
+4. Restart Vite, sign in, and create a task. Edit it, reload, and confirm the edit persists, then delete it and reload again. Sign in from another browser with the same account to verify sync. A second account should have its own workspace. The initial Firebase sign-in creates a row in `firebase_student_workspaces` when the app connects to Supabase. Browser demo data and any older Supabase Auth workspaces require a separate migration if you want to move them.
+
+## 3. Enable the AI tutor
+
+Set `OPENAI_API_KEY` under **Supabase → Edge Functions → Secrets**. Optionally set `OPENAI_MODEL` to a model that supports structured outputs, then run `supabase functions deploy study-tutor`. Try an explanation or quiz from **Student support**. Keep the OpenAI key and Supabase service-role key on the server.
+
+For static hosting, build with the public Vite environment variables set, serve `dist/` over HTTPS, and rewrite unknown application paths to `index.html`.
+
+## Data and feature behavior
+
+- Firebase handles sign-in. Supabase Edge Functions verify Firebase ID tokens and use the verified project and user IDs to scope database operations. Postgres row-level security is enabled and direct browser roles have no access to the Firebase workspace tables. Task, note, class, and study-session edits persist in one versioned JSON document per account. Two tabs editing the same version generate a sync conflict instead of silently overwriting changes. Account workspaces start fresh. Browser demo data stays in the browser. Live class invitations, shared class membership, and shared leaderboards are outside this private workspace implementation.
+- The tutor explains lessons, summarizes notes, and generates practice quizzes in English or Filipino. It accepts pasted text, saved notes, and text extracted from PDF, TXT, or Markdown. Files are read locally. Only the text the student submits is sent to the tutor. PDFs must contain selectable text. Limits are 10 MB, 60 PDF pages, 30,000 characters per request, and 15 AI requests per account per UTC day.
+- Suggested study sessions fit around existing sessions, account study limits, preferred start time, and deadlines. Students can preview and save sessions to the existing planner, where they can edit or delete them.
+- Quiz progress reports scores by topic and marks topics below 70% after two attempts. Resource links lead to official providers, and students can search by category or keyword. Well-being check-ins suggest support options without saving responses. Companion name and character preferences are saved.
+
+## Verify
 
 ```powershell
+npm.cmd test
 npm.cmd run build
 npm.cmd run preview
-npm.cmd test
 ```
 
-`build` checks TypeScript and creates a production bundle in `dist/`. `test` checks shared-task insertion/editing, completion dates, planner insertion/editing, overlapping sessions, and browser-storage failures. Deployments using history routing must serve `index.html` for unknown application paths.
-
-## Frontend demo scope
-
-The app opens directly into a sample student workspace. It is **not connected to a backend**. All sample data and changes are saved under `studytrack.demo.v1` in this browser's local storage. Use Settings → Reset demo data to restore the samples.
-
-- Authentication pages demonstrate sign-in, registration, recovery, and profile setup. They do not authenticate users, store passwords, or send emails. Any valid demo email and a nonempty demo password can enter the sign-in flow.
-- Task completion, subtasks, forms, filtering, sorting, class creation/joining, notes, announcements, member controls, notifications, profile changes, and study sessions work locally.
-- Use invitation code **STUDY101** to join an additional sample class. Existing class codes open classes already joined. Arbitrary invitation codes cannot be resolved without a backend.
-- Web Development demonstrates **Owner** controls, HCI demonstrates **Moderator**, and Database Systems / Algorithms demonstrate **Member**.
-- Role restrictions are interface behavior, not security enforcement. Real permissions must be checked in Express.
-- Classmate progress, enrollment totals, and other students' leaderboard scores are labeled sample data. Your task counts, chart, study workload, and points are computed from local tasks.
-- Notification delivery preferences are stored for future integration; email and push notifications are not sent. Progress visibility and leaderboard participation affect the demo UI immediately.
-- Data is local to one browser. This version does not synchronize across accounts or devices.
-
-## Project structure
-
-```text
-src/
-  App.tsx                  Route definitions
-  components/              Layout, accessible dialog, shared UI, task editor
-  pages/                   Dashboard, tasks, classes, notes, planner, account
-  state/AppContext.tsx     Shared React state and completion actions
-  data/seed.ts             Clearly identified sample data
-  services/
-    demoRepository.ts      Active localStorage persistence
-    api.ts                 Axios client for future Express integration
-  lib/
-    dates.ts               Local calendar dates and due states
-    operations.ts          Task/session updates and overlap validation
-  types.ts                 Frontend data contracts
-  tokens.css               Reusable visual tokens
-  styles.css               Responsive styles and reduced-motion support
-tests/                     Workflow regression tests
-design-system/             Approved design decisions
-```
-
-## Architecture based on your reference
-
-The frontend follows the separation in the React → shared context → Axios → Express → MySQL reference. Shopping-specific modules are replaced by academic modules.
-
-```text
-Student interaction
-  → React page / reusable component
-  → AppContext + validated domain operation
-  → demoRepository → browser storage             [active now]
-
-Future integration:
-  → Axios services/api.ts
-  → Express authenticated routes + authorization
-  → service / controller
-  → mysql2 connection pool + parameterized SQL
-  → MySQL
-  → JSON response → React state → updated view
-```
-
-The Axios client is intentionally not called in demo mode. When the backend is ready, replace the demo load/save boundary with authenticated API operations and loading/error handling. Do not send the entire browser snapshot as a trusted server update.
-
-Suggested Express routes:
-
-| Feature                   | Proposed API                                                                            |
-| ------------------------- | --------------------------------------------------------------------------------------- |
-| Authentication            | `/api/auth/register`, `/api/auth/login`, `/api/auth/logout`, `/api/auth/password-reset` |
-| Profile                   | `/api/user/profile`                                                                     |
-| Personal tasks            | `/api/tasks`, `/api/tasks/:id`                                                          |
-| Classes and invitations   | `/api/classes`, `/api/classes/join`, `/api/classes/:id`                                 |
-| Shared requirements       | `/api/classes/:id/tasks`                                                                |
-| Individual progress       | `/api/tasks/:id/progress`, `/api/tasks/:id/subtasks`                                    |
-| Collaboration             | `/api/classes/:id/notes`, `/announcements`, `/members`, `/progress`                     |
-| Planner                   | `/api/study-sessions`                                                                   |
-| Notifications/preferences | `/api/notifications`, `/api/user/preferences`                                           |
-| Gamification              | `/api/leaderboard`                                                                      |
-
-Suggested MySQL entities: `users`, `classes`, `class_members`, `tasks`, `task_progress`, `subtasks`, `notes`, `announcements`, `study_sessions`, `notifications`, and `user_preferences`. Keep shared task metadata separate from per-user completion records. Check class membership and roles on the server, validate every mutation, and derive points from trusted completion records.
-
-## Verification
-
-- TypeScript and production build checked.
-- Automated workflow tests run with Node's test runner and `tsx`.
-- Browser visual review was unavailable: computer automation could not establish Chrome's current URL and stopped. Responsive CSS is implemented but mobile/desktop appearance and keyboard behavior still need a manual browser pass.
-
-Suggested manual checks: create a task and complete it; add a shared requirement as owner; open Database Systems as member; create/edit a note; schedule a session and attempt an overlap; mark a notification read; reload to check persistence; inspect widths of 375, 768, 1024, and 1440px; Tab through a modal and close it with Escape.
+Check the tutor, planner, directory, and well-being screens on narrow and desktop widths. To verify PDF text extraction, try a short text PDF and a scanned PDF. To verify cloud mode, complete the live sign-in, sync, and tutor steps above.

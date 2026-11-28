@@ -27,7 +27,7 @@ import { dateKey, displayDate, isOverdue } from "../lib/dates";
 import type { ClassRoom, Role } from "../types";
 import Notes from "./Notes";
 export default function Classes() {
-  const { data, update, toast } = useApp();
+  const { data, update, toast, online } = useApp();
   const [modal, setModal] = useState<"create" | "join" | null>(null);
   const [q, setQ] = useState("");
   const [error, setError] = useState("");
@@ -88,18 +88,24 @@ export default function Classes() {
     <>
       <PageHeading
         title="My classes"
-        description="A shared space for your coursework and your people."
+        description={
+          online
+            ? "Organize coursework in your private workspace."
+            : "A shared space for your coursework and your people."
+        }
       >
-        <button
-          className="btn"
-          onClick={() => {
-            setError("");
-            setModal("join");
-          }}
-        >
-          <Icon icon={Users} />
-          Join class
-        </button>
+        {!online && (
+          <button
+            className="btn"
+            onClick={() => {
+              setError("");
+              setModal("join");
+            }}
+          >
+            <Icon icon={Users} />
+            Join class
+          </button>
+        )}
         <button className="btn primary" onClick={() => setModal("create")}>
           <Icon icon={Plus} />
           Create class
@@ -227,7 +233,7 @@ export default function Classes() {
 }
 export function ClassWorkspace() {
   const { id, tab = "overview" } = useParams();
-  const { data, update, toast, editTask } = useApp();
+  const { data, update, toast, editTask, online } = useApp();
   const [announce, setAnnounce] = useState(false);
   const [manage, setManage] = useState(false);
   const [remove, setRemove] = useState<string | null>(null);
@@ -286,16 +292,18 @@ export function ClassWorkspace() {
           <Users size={16} />
           {c.members} members
         </span>
-        <span>
-          Invitation code <code>{c.invite}</code>
-          <button
-            className="icon-btn"
-            aria-label="Copy invitation code"
-            onClick={copy}
-          >
-            <Icon icon={Copy} size={15} />
-          </button>
-        </span>
+        {!online && (
+          <span>
+            Invitation code <code>{c.invite}</code>
+            <button
+              className="icon-btn"
+              aria-label="Copy invitation code"
+              onClick={copy}
+            >
+              <Icon icon={Copy} size={15} />
+            </button>
+          </span>
+        )}
       </div>
       <nav className="tabs class-tabs" aria-label="Class workspace">
         {tabs.map((t) => (

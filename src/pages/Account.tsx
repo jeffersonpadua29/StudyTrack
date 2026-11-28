@@ -150,7 +150,7 @@ export function Profile() {
   );
 }
 export function Settings() {
-  const { data, update, toast } = useApp();
+  const { data, update, toast, online, signOut } = useApp();
   const [reset, setReset] = useState(false);
   const navigate = useNavigate();
   const toggles = [
@@ -191,8 +191,8 @@ export function Settings() {
           <div className="panel-padding">
             <h2>Notifications & privacy</h2>
             <p className="helper">
-              Preferences are saved locally. Email and push delivery require the
-              future backend.
+              Preferences apply inside StudyTrack. Email and push notifications
+              are unavailable.
             </p>
           </div>
           {toggles.map((t) => (
@@ -246,10 +246,11 @@ export function Settings() {
           </div>
         </section>
         <section className="panel settings-panel space-top panel-padding">
-          <h2>Demo account</h2>
+          <h2>{online ? "Online account" : "Demo account"}</h2>
           <p className="helper">
-            This frontend uses browser storage. It does not create real
-            accounts, send email, or sync with other students.
+            {online
+              ? "Your workspace is saved to your account and available across devices."
+              : "This demo saves changes in this browser."}
           </p>
           <div className="row wrap">
             <Link className="btn" to="/profile">
@@ -257,17 +258,18 @@ export function Settings() {
             </Link>
             <button
               className="btn"
-              onClick={() => {
-                update((d) => ({ ...d, signedIn: false }));
-                navigate("/login");
+              onClick={async () => {
+                if (await signOut()) navigate("/login");
               }}
             >
               <LogOut size={16} />
-              Leave demo
+              {online ? "Sign out" : "Leave demo"}
             </button>
-            <button className="btn danger" onClick={() => setReset(true)}>
-              Reset demo data
-            </button>
+            {!online && (
+              <button className="btn danger" onClick={() => setReset(true)}>
+                Reset demo data
+              </button>
+            )}
           </div>
         </section>
       </div>

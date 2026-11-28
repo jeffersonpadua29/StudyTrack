@@ -81,6 +81,14 @@ export interface Profile {
   avatar: string;
 }
 export interface AppData {
+  companion?: { name: string; character: "owl" | "cat" | "dog" };
+  quizResults?: {
+    id: string;
+    subject: string;
+    correct: number;
+    total: number;
+    date: string;
+  }[];
   tasks: Task[];
   classes: ClassRoom[];
   notes: Note[];

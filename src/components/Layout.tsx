@@ -24,6 +24,7 @@ import {
   ArrowUpRight,
   LogOut,
   X,
+  GraduationCap,
 } from "lucide-react";
 import { useApp } from "../state/AppContext";
 import { Avatar, Icon } from "./ui";
@@ -34,6 +35,7 @@ const groups = [
     items: [
       { to: "/tasks", label: "My tasks", icon: CheckSquare },
       { to: "/planner", label: "Study planner", icon: CalendarDays },
+      { to: "/support", label: "Student support", icon: GraduationCap },
       { to: "/classes", label: "My classes", icon: Users },
     ],
   },
@@ -47,7 +49,7 @@ const groups = [
   },
 ];
 export default function Layout() {
-  const { data, update, storageError } = useApp();
+  const { data, storageError, online, saving, retrySave, signOut } = useApp();
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -219,14 +221,14 @@ export default function Layout() {
                       Settings
                     </Link>
                     <button
-                      onClick={() => {
-                        update((d) => ({ ...d, signedIn: false }));
+                      onClick={async () => {
+                        if (!(await signOut())) return;
                         setProfileOpen(false);
                         navigate("/login");
                       }}
                     >
                       <Icon icon={LogOut} />
-                      Leave demo
+                      {online ? "Sign out" : "Leave demo"}
                     </button>
                   </div>
                 </>
@@ -238,14 +240,25 @@ export default function Layout() {
           {storageError && (
             <div className="error" role="alert">
               {storageError}
+              {online && (
+                <button className="btn small ml-2" onClick={retrySave}>
+                  Retry sync
+                </button>
+              )}
             </div>
           )}
           <Outlet />
         </main>
         <footer className="app-footer">
-          <span>
+          <span role="status">
             <span className="demo-dot" />
-            Demo workspace · Saved on this browser
+            {online
+              ? storageError
+                ? "Online workspace · Unsaved changes"
+                : saving
+                  ? "Syncing changes…"
+                  : "Online workspace · Synced"
+              : "Demo workspace · Saved on this browser"}
           </span>
           <Link to="/settings">
             Manage preferences
