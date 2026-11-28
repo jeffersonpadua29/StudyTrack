@@ -1,16 +1,10 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import {
-  BookOpen,
-  ArrowRight,
-  Check,
-  Upload,
-  LogOut,
-  ShieldCheck,
-} from "lucide-react";
+import { ArrowRight, Check, Upload, LogOut, ShieldCheck } from "lucide-react";
 import { useApp } from "../state/AppContext";
 import { Avatar, Field, Modal, PageHeading } from "../components/ui";
 import { createSeed } from "../data/seed";
+import BrandLogo from "../components/BrandLogo";
 export function Profile() {
   const { data, update, toast } = useApp();
   const [avatar, setAvatar] = useState(data.profile.avatar);
@@ -357,11 +351,8 @@ export function Auth({
   return (
     <div className="auth-page">
       <aside className="auth-story">
-        <Link to="/" className="brand">
-          <span className="brand-icon">
-            <BookOpen size={22} />
-          </span>
-          studytrack.
+        <Link to="/" className="brand" aria-label="StudyTrack overview">
+          <BrandLogo />
         </Link>
         <div>
           <span className="auth-caption">
@@ -397,9 +388,9 @@ export function Auth({
       </aside>
       <main className="auth-main">
         <div className="auth-form">
-          <span className="auth-logo">
-            <BookOpen size={28} />
-          </span>
+          <div className="auth-mobile-brand">
+            <BrandLogo />
+          </div>
           <h1>{title}</h1>
           <p className="muted">
             {mode === "forgot"

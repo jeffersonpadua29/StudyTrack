@@ -9,6 +9,7 @@ import CloudGate from "./state/CloudGate";
 import App from "./App";
 import "./styles.css";
 import "./student.css";
+import "./workspace.css";
 import ErrorBoundary from "./components/ErrorBoundary";
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

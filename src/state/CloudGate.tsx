@@ -8,7 +8,7 @@ import {
   signInWithPopup,
   type User,
 } from "@firebase/auth";
-import { BookOpen } from "lucide-react";
+import BrandLogo from "../components/BrandLogo";
 import { AppProvider } from "./AppContext";
 import { cloud, loadWorkspace } from "../services/cloud";
 import { firebaseAuth, signOutAccount } from "../services/firebase";
@@ -93,12 +93,7 @@ function FirebaseLogin() {
   return (
     <div className="auth-page">
       <aside className="auth-story">
-        <div className="brand">
-          <span className="brand-icon">
-            <BookOpen size={22} />
-          </span>
-          StudyTrack
-        </div>
+        <BrandLogo />
         <div>
           <h2>Keep your studies in one place.</h2>
           <p>
@@ -108,6 +103,9 @@ function FirebaseLogin() {
       </aside>
       <main className="auth-main">
         <section className="auth-form" aria-labelledby="account-heading">
+          <div className="auth-mobile-brand">
+            <BrandLogo />
+          </div>
           <h1 id="account-heading">{heading}</h1>
           <form className="form" onSubmit={submit}>
             <div className="field">

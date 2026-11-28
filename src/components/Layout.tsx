@@ -7,7 +7,6 @@ import {
   useNavigate,
 } from "react-router-dom";
 import {
-  BookOpen,
   LayoutDashboard,
   CheckSquare,
   CalendarDays,
@@ -28,6 +27,7 @@ import {
 } from "lucide-react";
 import { useApp } from "../state/AppContext";
 import { Avatar, Icon } from "./ui";
+import BrandLogo from "./BrandLogo";
 const groups = [
   { label: "", items: [{ to: "/", label: "Overview", icon: LayoutDashboard }] },
   {
@@ -35,14 +35,14 @@ const groups = [
     items: [
       { to: "/tasks", label: "My tasks", icon: CheckSquare },
       { to: "/planner", label: "Study planner", icon: CalendarDays },
-      { to: "/support", label: "Student support", icon: GraduationCap },
       { to: "/classes", label: "My classes", icon: Users },
     ],
   },
   {
-    label: "Together",
+    label: "Study & activity",
     items: [
       { to: "/notes", label: "Shared notes", icon: NotebookPen },
+      { to: "/support", label: "Student support", icon: GraduationCap },
       { to: "/notifications", label: "Notifications", icon: Bell },
       { to: "/leaderboard", label: "Leaderboard", icon: Trophy },
     ],
@@ -74,13 +74,13 @@ export default function Layout() {
         />
       )}
       <aside className={`sidebar ${open ? "open" : ""}`}>
-        <Link to="/" className="brand" onClick={() => setOpen(false)}>
-          <span className="brand-icon">
-            <BookOpen size={22} />
-          </span>
-          <span>
-            studytrack<span className="brand-dot">.</span>
-          </span>
+        <Link
+          to="/"
+          className="brand sidebar-brand"
+          aria-label="StudyTrack overview"
+          onClick={() => setOpen(false)}
+        >
+          <BrandLogo />
         </Link>
         <div className="workspace-label">
           <span className="workspace-avatar">W</span>
@@ -96,7 +96,7 @@ export default function Layout() {
             <Icon icon={X} />
           </button>
         </div>
-        <nav>
+        <nav aria-label="Workspace">
           {groups.map((g) => (
             <div className="nav-group" key={g.label}>
               {g.label && <p className="nav-label">{g.label}</p>}
@@ -121,11 +121,6 @@ export default function Layout() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="semester">
-            <span className="semester-dot" />
-            <span>Make room for progress.</span>
-            <small>One study session at a time.</small>
-          </div>
           <NavLink
             className="nav-item"
             to="/settings"

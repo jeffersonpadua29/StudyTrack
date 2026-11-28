@@ -12,7 +12,7 @@ Object.defineProperty(globalThis, "localStorage", {
 });
 
 const routes = [
-  ["/", "A little focus. A lot of progress."],
+  ["/", "Upcoming deadlines"],
   ["/tasks", "Big goals start with small"],
   ["/planner", "Give your priorities"],
   ["/support", "Try a photosynthesis example"],
