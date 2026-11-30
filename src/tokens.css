@@ -1,18 +1,18 @@
 ﻿:root {
   /* StudyTrack theme and compatibility aliases for existing components. */
   color-scheme: light;
-  --st-background: #F7F3EC;
-  --st-surface: #FFFFFF;
-  --st-text: #342820;
-  --st-accent: #8a4509;
+  --st-background: #f3f5fa;
+  --st-surface: #ffffff;
+  --st-text: #24283d;
+  --st-accent: #5446a6;
   --st-success: #216549;
   --st-danger: #a3334e;
-  --st-action: #FFB875;
-  --st-action-hover: #E88B45;
-  --st-ink: #342820;
+  --st-action: #b8acff;
+  --st-action-hover: #a99af8;
+  --st-ink: #201a3b;
   --st-on-accent: var(--st-surface);
-  --st-muted: color-mix(in srgb, #75695F 90%, var(--st-text));
-  --st-divider: #EAE2D8;
+  --st-muted: color-mix(in srgb, #555c72 90%, var(--st-text));
+  --st-divider: #dee3ef;
   --st-control-border: color-mix(
     in srgb,
     var(--st-text) 54%,
@@ -84,15 +84,15 @@
 }
 
 :root[data-theme="dark"] {
-    color-scheme: dark;
-    --st-background: #251C17;
-    --st-muted: #CDBBAE;
-    --st-divider: #554238;
-    --st-surface: #342820;
-    --st-text: #faf0e6;
-    --st-accent: #ffbd7d;
-    --st-success: #81d6ad;
-    --st-danger: #ff9eb1;
-    --st-elevation-menu: 0 4px 16px #080b1b70;
-    --st-elevation-dialog: 0 16px 48px #080b1ba0;
+  color-scheme: dark;
+  --st-background: #141624;
+  --st-muted: #bcc4d9;
+  --st-divider: #383e55;
+  --st-surface: #202438;
+  --st-text: #f4f3fa;
+  --st-accent: #c2b7ff;
+  --st-success: #81d6ad;
+  --st-danger: #ff9eb1;
+  --st-elevation-menu: 0 4px 16px #080b1b70;
+  --st-elevation-dialog: 0 16px 48px #080b1ba0;
 }

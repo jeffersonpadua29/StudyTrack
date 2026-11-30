@@ -14,6 +14,7 @@ import { dateKey } from "../lib/dates";
 import { selectNoteHighlights } from "../lib/noteHighlights";
 import {
   generateLesson,
+  makeRecallQuiz,
   MAX_LESSON_LENGTH,
   readLessonFile,
   type Lesson,
@@ -81,7 +82,7 @@ export default function Tutor() {
       subject: string;
       language: "en" | "fil";
       mode: LessonMode;
-      origin: "ai" | "highlights" | "example";
+      origin: "ai" | "highlights" | "example" | "practice";
       title: string;
       material: string;
       highlights?: string[];
@@ -96,6 +97,11 @@ export default function Tutor() {
   const [gradeError, setGradeError] = useState("");
   const notes = data.notes.filter((note) => note.body.trim());
   const activeTool = tools.find((tool) => tool.id === mode)!;
+  const modeHelp = {
+    explain: "Ask a question or add a lesson for a step-by-step explanation.",
+    summary: "Add study material to pull out the main ideas and key points.",
+    quiz: "Add study material to get questions you can answer and grade here.",
+  }[mode];
 
   useEffect(() => {
     if (lesson) resultHeading.current?.focus();
@@ -120,7 +126,7 @@ export default function Tutor() {
     setNotice(
       source.trim().length > MAX_LESSON_LENGTH
         ? "Only the first 30,000 characters were added. You can edit the text below."
-        : "Text added. Review it before sending.",
+        : "The file text is now in Study material. Review or edit it before sending.",
     );
   }
 
@@ -128,7 +134,9 @@ export default function Tutor() {
     event.preventDefault();
     setError("");
     if (!text.trim() || (mode === "quiz" && !subject.trim())) {
-      setError("Enter your question or notes and add a topic for quizzes.");
+      setError(
+        "Enter a question or add study material. For quizzes, add a topic too.",
+      );
       return;
     }
     const context = {
@@ -139,42 +147,52 @@ export default function Tutor() {
       title: sourceName.replace(/\.(pdf|md|txt)$/i, "").trim(),
     };
     setNotice("");
-    if (!online && mode !== "summary") return;
+    setLesson(undefined);
+    setResultNotice("");
     setBusy(online ? "Generating study help…" : "Selecting key excerpts…");
+    function localStudyHelp() {
+      const highlights = selectNoteHighlights(text);
+      if (mode === "summary" && highlights.length) {
+        showResult({
+          ...context,
+          origin: "highlights",
+          highlights,
+          answer: highlights.join("\n\n"),
+          questions: [],
+        });
+        setResultNotice("These key excerpts were selected on your device.");
+        return true;
+      }
+      if (mode === "quiz") {
+        const questions = makeRecallQuiz(highlights);
+        if (questions.length) {
+          showResult({ ...context, origin: "practice", answer: "", questions });
+          setResultNotice(
+            "This fill-in-the-blank quiz was made on your device from your study material.",
+          );
+          return true;
+        }
+      }
+      return false;
+    }
     try {
       if (online) {
         const next = await generateLesson(mode, language, text);
         showResult({ ...next, ...context, origin: "ai" });
-      } else {
-        const highlights = selectNoteHighlights(text);
-        showResult({
-          ...context,
-          origin: "highlights",
-          highlights,
-          answer: highlights.join("\n\n"),
-          questions: [],
-        });
+      } else if (!localStudyHelp()) {
+        setError(
+          mode === "explain"
+            ? "Sign in to use AI explanations."
+            : "Add several sentences of study material to continue.",
+        );
       }
     } catch (failure) {
-      if (mode === "summary") {
-        const highlights = selectNoteHighlights(text);
-        showResult({
-          ...context,
-          origin: "highlights",
-          highlights,
-          answer: highlights.join("\n\n"),
-          questions: [],
-        });
-        setResultNotice(
-          "AI is unavailable. These key excerpts were selected on your device.",
+      if (!localStudyHelp())
+        setError(
+          failure instanceof Error
+            ? failure.message
+            : "The tutor could not respond.",
         );
-        return;
-      }
-      setError(
-        failure instanceof Error
-          ? failure.message
-          : "The tutor could not respond.",
-      );
     } finally {
       setBusy("");
     }
@@ -250,8 +268,8 @@ export default function Tutor() {
         </header>
         {!online && (
           <p className="helper">
-            Try the example or summarize your notes on this device. An online
-            account is required for AI.
+            Try the example, extract key points, or make a practice quiz on this
+            device. Sign in for AI explanations.
           </p>
         )}
         <form className="form" onSubmit={submit}>
@@ -275,6 +293,7 @@ export default function Tutor() {
                 ))}
               </div>
             </fieldset>
+            <p className="helper">{modeHelp}</p>
             <label>
               Response language
               <select
@@ -287,7 +306,7 @@ export default function Tutor() {
             </label>
             <details className="tutor-attachment">
               <summary>
-                <Upload size={17} aria-hidden="true" /> Add notes or a file
+                <Upload size={17} aria-hidden="true" /> Import notes or a file
               </summary>
               <div className="form">
                 <label>
@@ -355,7 +374,9 @@ export default function Tutor() {
               </p>
             )}
             <label>
-              {mode === "explain" ? "Question or lesson" : "Study material"}
+              {mode === "explain" && !sourceName
+                ? "Question or lesson"
+                : "Study material"}
               <textarea
                 required
                 ref={materialField}
@@ -396,11 +417,11 @@ export default function Tutor() {
                 details before submitting.
               </p>
             )}
-            {(online || mode === "summary") && (
+            {(online || mode !== "explain") && (
               <button className="btn primary w-fit" type="submit">
                 {mode === "explain"
                   ? "Ask tutor"
-                  : online
+                  : online || mode === "quiz"
                     ? activeTool.label
                     : "Find key excerpts"}
               </button>

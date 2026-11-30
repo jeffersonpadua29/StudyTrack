@@ -1,6 +1,10 @@
 import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { classAction, type ClassDetails, type ClassDirectory } from "../services/classes";
+import {
+  classAction,
+  type ClassDetails,
+  type ClassDirectory,
+} from "../services/classes";
 import { useLiveUpdates } from "../lib/liveUpdates";
 import { useSharedWork } from "../state/useSharedWork";
 import {
@@ -63,7 +67,13 @@ export default function Dashboard() {
   const [sharedClasses, setSharedClasses] =
     useState<ClassDirectory["classes"]>();
   const [sharedAnnouncements, setSharedAnnouncements] = useState<
-    { id: string; classId: string; className: string; title: string; date: string }[]
+    {
+      id: string;
+      classId: string;
+      className: string;
+      title: string;
+      date: string;
+    }[]
   >([]);
   const [classesError, setClassesError] = useState(false);
 
@@ -73,17 +83,30 @@ export default function Dashboard() {
       if (!active()) return;
       setSharedClasses(classes);
       setClassesError(false);
-      const details = await Promise.allSettled(classes.map(async (classroom) => {
-        const detail = await classAction<ClassDetails>("detail", { classId: classroom.id });
-        return (detail.posts ?? []).filter((post) => post.kind === "announcement").map((post) => ({
-          id: post.id, classId: classroom.id, className: classroom.name,
-          title: post.title, date: post.date,
-        }));
-      }));
+      const details = await Promise.allSettled(
+        classes.map(async (classroom) => {
+          const detail = await classAction<ClassDetails>("detail", {
+            classId: classroom.id,
+          });
+          return (detail.posts ?? [])
+            .filter((post) => post.kind === "announcement")
+            .map((post) => ({
+              id: post.id,
+              classId: classroom.id,
+              className: classroom.name,
+              title: post.title,
+              date: post.date,
+            }));
+        }),
+      );
       if (!active()) return;
-      setSharedAnnouncements((previous) => details.flatMap((result, index) =>
-        result.status === "fulfilled" ? result.value : previous.filter((post) => post.classId === classes[index].id)
-      ));
+      setSharedAnnouncements((previous) =>
+        details.flatMap((result, index) =>
+          result.status === "fulfilled"
+            ? result.value
+            : previous.filter((post) => post.classId === classes[index].id),
+        ),
+      );
     } catch {
       if (active()) setClassesError(true);
     }
@@ -93,7 +116,9 @@ export default function Dashboard() {
     if (!online) return;
     let active = true;
     void loadClasses(() => active);
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [online]);
   useLiveUpdates(loadClasses, online);
 
@@ -129,27 +154,60 @@ export default function Dashboard() {
     .sort((a, b) => a.due.localeCompare(b.due));
   const nextExam = [
     ...ordered.filter((task) => task.type === "Examination"),
-    ...shared.filter((task) => task.status !== "Completed" && /^exam(ination)?$/i.test(task.kind))
+    ...shared
+      .filter(
+        (task) =>
+          task.status !== "Completed" && /^exam(ination)?$/i.test(task.kind),
+      )
       .map((task) => ({ ...task, subject: task.className })),
-  ].filter((task) => task.due >= today).sort((a, b) => a.due.localeCompare(b.due))[0];
-  const examDays = nextExam ? Math.round(
-    (parseDate(nextExam.due).getTime() - parseDate(today).getTime()) / 86_400_000
-  ) : 0;
+  ]
+    .filter((task) => task.due >= today)
+    .sort((a, b) => a.due.localeCompare(b.due))[0];
+  const examDays = nextExam
+    ? Math.round(
+        (parseDate(nextExam.due).getTime() - parseDate(today).getTime()) /
+          86_400_000,
+      )
+    : 0;
   const sessions = data.sessions
     .filter((session) => session.date === today)
     .sort((a, b) => a.time.localeCompare(b.time));
   const announcements = [
     ...sharedAnnouncements,
     ...data.announcements.flatMap((item) => {
-      const classroom = data.classes.find((classroom) => classroom.id === item.classId);
+      const classroom = data.classes.find(
+        (classroom) => classroom.id === item.classId,
+      );
       return classroom ? [{ ...item, className: classroom.name }] : [];
     }),
-  ].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
+  ]
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 3);
   const stats = [
-    { icon: CheckCircle2, label: "Completed tasks", value: completed.length, to: "/tasks?status=Completed" },
-    { icon: ListTodo, label: "Pending tasks", value: pending.length, to: "/tasks" },
-    { icon: CalendarDays, label: "Today?s sessions", value: sessions.length, to: "/planner" },
-    { icon: Timer, label: "Focus timer", value: "Start", to: "/support?tool=focus" },
+    {
+      icon: CheckCircle2,
+      label: "Completed tasks",
+      value: completed.length,
+      to: "/tasks?status=Completed",
+    },
+    {
+      icon: ListTodo,
+      label: "Pending tasks",
+      value: pending.length,
+      to: "/tasks",
+    },
+    {
+      icon: CalendarDays,
+      label: "Today's sessions",
+      value: sessions.length,
+      to: "/planner",
+    },
+    {
+      icon: Timer,
+      label: "Focus timer",
+      value: "Start",
+      to: "/support?tool=focus",
+    },
   ];
   const percent = data.tasks.length
     ? Math.round((completed.length / data.tasks.length) * 100)
@@ -190,213 +248,232 @@ export default function Dashboard() {
       <nav className="overview-stats" aria-label="Productivity insights">
         {stats.map(({ icon, label, value, to }) => (
           <Link to={to} className="panel overview-stat" key={label}>
-            <span className="overview-icon"><Icon icon={icon} /></span>
-            <span><small>{label}</small><strong>{value}</strong></span>
+            <span className="overview-icon">
+              <Icon icon={icon} />
+            </span>
+            <span>
+              <small>{label}</small>
+              <strong>{value}</strong>
+            </span>
             <Icon icon={ArrowUpRight} size={15} />
           </Link>
         ))}
       </nav>
 
       <div className="overview-content">
-        <div className="overview-column">
-          <section className="panel overview-panel">
-            <SectionHeading
-              title="Upcoming deadlines"
-              to="/tasks"
-              action="View all tasks"
+        <section className="panel overview-panel dashboard-deadlines">
+          <SectionHeading
+            title="Upcoming deadlines"
+            to="/tasks"
+            action="View all tasks"
+          />
+          {ordered.length ? (
+            ordered
+              .slice(0, 4)
+              .map((task) => (
+                <TaskRow key={task.id} task={task} compact showPriority />
+              ))
+          ) : (
+            <Empty
+              title="You're all caught up!"
+              description="Enjoy some free time or plan your next task."
             />
-            {ordered.length ? (
-              ordered
-                .slice(0, 4)
-                .map((task) => <TaskRow key={task.id} task={task} compact showPriority />)
-            ) : (
-              <Empty title="You?re all caught up!" description="Enjoy some free time or plan your next task." />
-            )}
-          </section>
-          {upcomingShared.length > 0 && (
-            <section className="panel overview-panel">
-              <SectionHeading
-                title="Class work due"
-                to="/tasks"
-                action="Open My Work"
-              />
-              {upcomingShared.map((item) => (
-                <Link
-                  className="shared-work-row"
-                  key={item.id}
-                  to={`/classes/${item.classId}/shared-tasks#requirement-${item.id}`}
-                >
-                  <span>
-                    <strong>{item.title}</strong>
-                    <small>{item.className}</small>
-                  </span>
-                  <time dateTime={item.due}>
-                    {displayDate(item.due)}
-                    {isOverdue(item) ? " · Overdue" : ""}
-                  </time>
-                </Link>
-              ))}
-            </section>
           )}
-          <section className="overview-classes">
-            <SectionHeading
-              title="Your classes"
-              to="/classes"
-              action="View classes"
+        </section>
+        <section className="panel overview-panel dashboard-agenda">
+          <SectionHeading
+            title="Today’s study plan"
+            to="/planner"
+            action="Open planner"
+          />
+          {sessions.length ? (
+            <ul className="overview-agenda">
+              {sessions.map((session) => (
+                <li key={session.id}>
+                  <time dateTime={`${session.date}T${session.time}`}>
+                    {session.time}
+                  </time>
+                  <div>
+                    <strong>{session.title}</strong>
+                    <Subject name={session.subject} />
+                  </div>
+                  <span className="overview-duration">
+                    <Icon icon={Clock3} size={14} />
+                    {Math.round(session.hours * 60)}m
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Empty
+              title="Your study schedule is clear."
+              description="Add a session in the planner to make time for your next subject."
             />
-            {online && !sharedClasses && !classesError ? (
-              <div role="status" className="study-skeleton" aria-label="Loading classes" />
-            ) : classesError && !classCards.length ? (
-              <p className="panel overview-empty">Classes are temporarily unavailable. <Link className="text-link" to="/classes">Open My classes</Link></p>
-            ) : classCards.length > 0 ? (
-              <div className="overview-class-list">
-                {classCards.map((classroom) => (
-                  <ClassCard
-                    key={classroom.id}
-                    id={classroom.id}
-                    name={classroom.name}
-                    role={classroom.role}
-                    description=""
-                    members={classroom.members}
-                    complete={classroom.completed}
-                    total={classroom.requirements}
-                  />
-                ))}
-              </div>
-            ) : (
-              <p className="panel overview-empty">
-                <Link className="text-link" to="/classes">
-                  Open My classes
-                </Link>{" "}
-                to create a class or request to join one.
-              </p>
-            )}
+          )}
+        </section>
+        {upcomingShared.length > 0 && (
+          <section className="panel overview-panel dashboard-shared">
+            <SectionHeading
+              title="Class work due"
+              to="/tasks"
+              action="Open My Work"
+            />
+            {upcomingShared.map((item) => (
+              <Link
+                className="shared-work-row"
+                key={item.id}
+                to={`/classes/${item.classId}/shared-tasks#requirement-${item.id}`}
+              >
+                <span>
+                  <strong>{item.title}</strong>
+                  <small>{item.className}</small>
+                </span>
+                <time dateTime={item.due}>
+                  {displayDate(item.due)}
+                  {isOverdue(item) ? " · Overdue" : ""}
+                </time>
+              </Link>
+            ))}
           </section>
-          <section className="panel overview-panel">
-            <SectionHeading
-              title="Weekly activity"
-              to="/tasks?status=Completed"
-              action="Completed tasks"
+        )}
+        <section className="overview-classes dashboard-classes">
+          <SectionHeading
+            title="Your classes"
+            to="/classes"
+            action="View classes"
+          />
+          {online && !sharedClasses && !classesError ? (
+            <div
+              role="status"
+              className="study-skeleton"
+              aria-label="Loading classes"
             />
-            <div className="overview-week">
-              <p>
-                <strong>
-                  {week.reduce((total, { count }) => total + count, 0)}
-                </strong>{" "}
-                tasks completed in the last seven days
-              </p>
-              <ul aria-label="Task completions by day">
-                {week.map(({ day, count }) => (
-                  <li
-                    key={day}
-                    className={day === today ? "current" : undefined}
-                  >
-                    <span className="sr-only">
-                      {displayDate(day)}: {count} completed
-                    </span>
-                    <span aria-hidden="true" className="overview-week-track">
-                      <i
-                        title={`${count} completed`}
-                        style={{
-                          height: count
-                            ? `${(count / chartMax) * 100}%`
-                            : "3px",
-                        }}
-                      />
-                    </span>
-                    <span aria-hidden="true">
-                      {parseDate(day).toLocaleDateString("en", {
-                        weekday: "short",
-                      })}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+          ) : classesError && !classCards.length ? (
+            <p className="panel overview-empty">
+              Classes are temporarily unavailable.{" "}
+              <Link className="text-link" to="/classes">
+                Open My classes
+              </Link>
+            </p>
+          ) : classCards.length > 0 ? (
+            <div className="overview-class-list">
+              {classCards.map((classroom) => (
+                <ClassCard
+                  key={classroom.id}
+                  id={classroom.id}
+                  name={classroom.name}
+                  role={classroom.role}
+                  description=""
+                  members={classroom.members}
+                  complete={classroom.completed}
+                  total={classroom.requirements}
+                />
+              ))}
             </div>
-          </section>
-        </div>
-
-        <div className="overview-column">
-          <section className="panel overview-panel">
-            <SectionHeading
-              title="Today’s study plan"
-              to="/planner"
-              action="Open planner"
-            />
-            {sessions.length ? (
-              <ul className="overview-agenda">
-                {sessions.map((session) => (
-                  <li key={session.id}>
-                    <time dateTime={`${session.date}T${session.time}`}>
-                      {session.time}
-                    </time>
+          ) : (
+            <p className="panel overview-empty">
+              <Link className="text-link" to="/classes">
+                Open My classes
+              </Link>{" "}
+              to create a class or request to join one.
+            </p>
+          )}
+        </section>
+        <section className="panel overview-panel overview-exam">
+          <span className="overview-icon sand">
+            <Icon icon={GraduationCap} size={22} />
+          </span>
+          <div>
+            <h2>Next exam</h2>
+            {nextExam ? (
+              <>
+                <strong>{nextExam.title}</strong>
+                <span className="exam-countdown">
+                  {examDays === 0
+                    ? "Today"
+                    : `${examDays} ${examDays === 1 ? "day" : "days"} away`}
+                </span>
+                <p>
+                  <time dateTime={nextExam.due}>
+                    {displayDate(nextExam.due)}
+                  </time>{" "}
+                  · {nextExam.subject}
+                </p>
+              </>
+            ) : (
+              <p>No upcoming exams.</p>
+            )}
+          </div>
+        </section>
+        <section className="panel overview-panel dashboard-week">
+          <SectionHeading
+            title="Weekly activity"
+            to="/tasks?status=Completed"
+            action="Completed tasks"
+          />
+          <div className="overview-week">
+            <p>
+              <strong>
+                {week.reduce((total, { count }) => total + count, 0)}
+              </strong>{" "}
+              tasks completed in the last seven days
+            </p>
+            <ul aria-label="Task completions by day">
+              {week.map(({ day, count }) => (
+                <li key={day} className={day === today ? "current" : undefined}>
+                  <span className="sr-only">
+                    {displayDate(day)}: {count} completed
+                  </span>
+                  <span aria-hidden="true" className="overview-week-track">
+                    <i
+                      title={`${count} completed`}
+                      style={{
+                        height: count ? `${(count / chartMax) * 100}%` : "3px",
+                      }}
+                    />
+                  </span>
+                  <span aria-hidden="true">
+                    {parseDate(day).toLocaleDateString("en", {
+                      weekday: "short",
+                    })}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+        <section className="panel overview-panel dashboard-news">
+          <SectionHeading
+            title="Class announcements"
+            to="/classes"
+            action="View classes"
+          />
+          {announcements.length > 0 ? (
+            <ul className="overview-announcements">
+              {announcements.map((item) => (
+                <li key={item.id}>
+                  <Link to={`/classes/${item.classId}/announcements`}>
+                    <span className="overview-icon mint">
+                      <Icon icon={Megaphone} size={17} />
+                    </span>
                     <div>
-                      <strong>{session.title}</strong>
-                      <Subject name={session.subject} />
+                      <strong>{item.title}</strong>
+                      <small>{item.className}</small>
                     </div>
-                    <span className="overview-duration">
-                      <Icon icon={Clock3} size={14} />
-                      {Math.round(session.hours * 60)}m
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <Empty title="Your study schedule is clear." description="Add a session in the planner to make time for your next subject." />
-            )}
-          </section>
-          <section className="panel overview-panel overview-exam">
-            <span className="overview-icon sand">
-              <Icon icon={GraduationCap} size={22} />
-            </span>
-            <div>
-              <h2>Next exam</h2>
-              {nextExam ? (
-                <>
-                  <strong>{nextExam.title}</strong>
-                  <span className="exam-countdown">{examDays === 0 ? "Today" : `${examDays} ${examDays === 1 ? "day" : "days"} away`}</span>
-                  <p>
-                    <time dateTime={nextExam.due}>
-                      {displayDate(nextExam.due)}
-                    </time>{" "}
-                    · {nextExam.subject}
-                  </p>
-                </>
-              ) : (
-                <p>No upcoming exams.</p>
-              )}
-            </div>
-          </section>
-          <section className="panel overview-panel">
-            <SectionHeading
-              title="Class announcements"
-              to="/classes"
-              action="View classes"
+                    <time dateTime={item.date}>
+                      {displayDate(item.date.slice(0, 10))}
+                    </time>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Empty
+              title="Nothing new for now."
+              description="Your class updates will appear here."
             />
-            {announcements.length > 0 ? (
-              <ul className="overview-announcements">
-                {announcements.map((item) => (
-                  <li key={item.id}>
-                    <Link to={`/classes/${item.classId}/announcements`}>
-                      <span className="overview-icon mint">
-                        <Icon icon={Megaphone} size={17} />
-                      </span>
-                      <div>
-                        <strong>{item.title}</strong>
-                        <small>
-                          {item.className}
-                        </small>
-                      </div>
-                      <time dateTime={item.date}>{displayDate(item.date.slice(0, 10))}</time>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <Empty title="Nothing new for now." description="Your class updates will appear here." />
-            )}
-          </section>
-        </div>
+          )}
+        </section>
       </div>
       <div className="overview-lead">
         <section className="overview-focus" aria-labelledby="focus-heading">

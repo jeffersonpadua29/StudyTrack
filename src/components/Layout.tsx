@@ -18,7 +18,6 @@ import {
   UserRound,
   PanelLeftClose,
   Menu,
-  Search,
   ChevronDown,
   ArrowUpRight,
   LogOut,
@@ -32,7 +31,7 @@ const groups = [
   {
     label: "Personal Space",
     items: [
-      { to: "/", label: "Today", icon: LayoutDashboard },
+      { to: "/", label: "Dashboard", icon: LayoutDashboard },
       { to: "/tasks", label: "My Work", icon: CheckSquare },
       { to: "/planner", label: "Study planner", icon: CalendarDays },
       { to: "/notes", label: "My Notes", icon: NotebookPen },
@@ -56,18 +55,16 @@ export default function Layout() {
   const [collapsed, setCollapsed] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [inboxOpen, setInboxOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [q, setQ] = useState("");
   const navigate = useNavigate();
   const location = useLocation();
   const inbox = useNotifications();
   useEffect(() => {
     function dismiss(event: KeyboardEvent) {
-      if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
+      if (event.key !== "Escape" || document.querySelector("dialog[open]"))
+        return;
       setOpen(false);
       setProfileOpen(false);
       setInboxOpen(false);
-      setSearchOpen(false);
     }
     window.addEventListener("keydown", dismiss);
     return () => window.removeEventListener("keydown", dismiss);
@@ -180,58 +177,53 @@ export default function Layout() {
             <span>{title}</span>
           </div>
           <div className="topbar-actions">
-            <form
-              className={`global-search ${searchOpen ? "search-open" : ""}`}
-              onSubmit={(e) => {
-                e.preventDefault();
-                navigate(`/tasks?q=${encodeURIComponent(q)}`);
-                setQ("");
-                setSearchOpen(false);
-              }}
-            >
-              <Icon icon={Search} size={16} />
-              <input
-                autoFocus={searchOpen}
-                aria-label="Search tasks"
-                placeholder="Search tasks"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-              />
-            </form>
-            <button className="icon-btn compact-search" aria-label="Search tasks"
-              aria-expanded={searchOpen} onClick={() => {
-                setSearchOpen(!searchOpen);
-                setInboxOpen(false);
-                setProfileOpen(false);
-              }}>
-              <Icon icon={Search} />
-            </button>
             <div className="profile-menu">
-              <button className="icon-btn notification-bell"
+              <button
+                className="icon-btn notification-bell"
                 aria-label={`Notifications, ${unread} unread`}
                 aria-expanded={inboxOpen}
                 onClick={() => {
                   setInboxOpen(!inboxOpen);
-                  setSearchOpen(false);
                   setProfileOpen(false);
-                }}>
+                }}
+              >
                 <Icon icon={Bell} />
                 {unread > 0 && <i />}
               </button>
-              {inboxOpen && <>
-                <button className="menu-scrim" aria-label="Close notifications" onClick={() => setInboxOpen(false)} />
-                <div className="dropdown inbox-dropdown">
-                  <h2>Notifications</h2>
-                  {inbox.items.slice(0, 4).map((notice) => (
-                    <Link key={notice.id} to={notice.to || "/notifications"} onClick={() => setInboxOpen(false)}>
-                      <span><strong>{notice.title}</strong><small>{notice.kind}</small></span>
-                      {!notice.read && <span className="inbox-unread" aria-label="Unread" />}
+              {inboxOpen && (
+                <>
+                  <button
+                    className="menu-scrim"
+                    aria-label="Close notifications"
+                    onClick={() => setInboxOpen(false)}
+                  />
+                  <div className="dropdown inbox-dropdown">
+                    <h2>Notifications</h2>
+                    {inbox.items.slice(0, 4).map((notice) => (
+                      <Link
+                        key={notice.id}
+                        to={notice.to || "/notifications"}
+                        onClick={() => setInboxOpen(false)}
+                      >
+                        <span>
+                          <strong>{notice.title}</strong>
+                          <small>{notice.kind}</small>
+                        </span>
+                        {!notice.read && (
+                          <span className="inbox-unread" aria-label="Unread" />
+                        )}
+                      </Link>
+                    ))}
+                    {!inbox.items.length && <p>You?re all caught up.</p>}
+                    <Link
+                      to="/notifications"
+                      onClick={() => setInboxOpen(false)}
+                    >
+                      Open notification center
                     </Link>
-                  ))}
-                  {!inbox.items.length && <p>You?re all caught up.</p>}
-                  <Link to="/notifications" onClick={() => setInboxOpen(false)}>Open notification center</Link>
-                </div>
-              </>}
+                  </div>
+                </>
+              )}
             </div>
             <div className="profile-menu">
               <button
@@ -239,7 +231,6 @@ export default function Layout() {
                 onClick={() => {
                   setProfileOpen(!profileOpen);
                   setInboxOpen(false);
-                  setSearchOpen(false);
                 }}
                 aria-label="Account menu"
                 aria-expanded={profileOpen}
@@ -313,7 +304,7 @@ export default function Layout() {
         <nav className="mobile-workspaces" aria-label="Main workspaces">
           <NavLink to="/" end>
             <Icon icon={LayoutDashboard} />
-            Personal
+            Dashboard
           </NavLink>
           <NavLink to="/classes">
             <Icon icon={Users} />

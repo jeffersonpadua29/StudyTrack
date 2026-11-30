@@ -1,3 +1,5 @@
+import { readLessonFile } from "../services/lesson";
+import { selectNoteHighlights } from "../lib/noteHighlights";
 import { useState } from "react";
 import { Plus, ArrowUpRight, Pencil, Trash2 } from "lucide-react";
 import { useApp } from "../state/AppContext";
@@ -17,6 +19,37 @@ import { dateKey, displayDate } from "../lib/dates";
 import { classAction, type ClassDirectory } from "../services/classes";
 export default function Notes({ classId }: { classId?: string }) {
   const { data, update, toast, online } = useApp();
+  const [draft, setDraft] = useState("");
+  const [reading, setReading] = useState(false);
+  const [importStatus, setImportStatus] = useState("");
+  async function importPdf(file: File) {
+    if (
+      draft.trim() &&
+      !window.confirm(
+        "Replace the current note text with highlights from this PDF?",
+      )
+    )
+      return;
+    setReading(true);
+    setImportStatus("");
+    try {
+      const highlights = selectNoteHighlights(await readLessonFile(file));
+      if (!highlights.length)
+        throw new Error(
+          "No readable text found. Choose a PDF with selectable text.",
+        );
+      setDraft(highlights.map((line) => "- " + line).join("\n\n"));
+      setImportStatus(
+        "PDF highlights are ready. Review or edit them before saving.",
+      );
+    } catch (error) {
+      setImportStatus(
+        error instanceof Error ? error.message : "This PDF could not be read.",
+      );
+    } finally {
+      setReading(false);
+    }
+  }
   const [q, setQ] = useState("");
   const [subject, setSubject] = useState("All subjects");
   const [editor, setEditor] = useState<Note | "new" | null>(null);
@@ -50,7 +83,8 @@ export default function Notes({ classId }: { classId?: string }) {
       date: dateKey(),
       classId,
     };
-    if (!note.title || !note.body) return;
+    if (!note.title || !note.body || reading) return;
+    if (current && !window.confirm("Apply changes to this note?")) return;
     update((d) => ({
       ...d,
       notes: current
@@ -70,7 +104,14 @@ export default function Notes({ classId }: { classId?: string }) {
             : "Your private notes and saved tutor results."
         }
       >
-        <button className="btn primary" onClick={() => setEditor("new")}>
+        <button
+          className="btn primary"
+          onClick={() => {
+            setDraft("");
+            setImportStatus("");
+            setEditor("new");
+          }}
+        >
           <Icon icon={Plus} />
           Create note
         </button>
@@ -157,7 +198,9 @@ export default function Notes({ classId }: { classId?: string }) {
                 ? "Share a note"
                 : "Create a private note"
           }
-          onClose={() => setEditor(null)}
+          onClose={() => {
+            if (!reading) setEditor(null);
+          }}
         >
           <form className="form" onSubmit={save}>
             <Field label="Title">
@@ -188,12 +231,30 @@ export default function Notes({ classId }: { classId?: string }) {
                 />
               )}
             </Field>
+            <Field
+              label="Import PDF (optional)"
+              hint="Generate editable notes from a PDF with selectable text."
+            >
+              <input
+                type="file"
+                accept=".pdf,application/pdf"
+                disabled={reading}
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = "";
+                  if (file) void importPdf(file);
+                }}
+              />
+            </Field>
+            <p role="status">{reading ? "Reading PDF..." : importStatus}</p>
             <Field label="Your notes">
               <textarea
                 name="body"
                 rows={7}
                 required
-                defaultValue={current?.body}
+                readOnly={reading}
+                value={draft}
+                onChange={(event) => setDraft(event.currentTarget.value)}
               />
             </Field>
             <Field label="Topic tags" hint="Separate topics with commas.">
@@ -216,11 +277,12 @@ export default function Notes({ classId }: { classId?: string }) {
               <button
                 className="btn"
                 type="button"
+                disabled={reading}
                 onClick={() => setEditor(null)}
               >
                 Cancel
               </button>
-              <button className="btn primary">
+              <button className="btn primary" disabled={reading}>
                 {current
                   ? "Save changes"
                   : classId
@@ -294,6 +356,8 @@ export default function Notes({ classId }: { classId?: string }) {
                 <button
                   className="btn"
                   onClick={() => {
+                    setDraft(view.body);
+                    setImportStatus("");
                     setEditor(view);
                     setView(null);
                   }}
@@ -374,7 +438,7 @@ export default function Notes({ classId }: { classId?: string }) {
             )}
             {deleting && (
               <div className="error">
-                Delete this note permanently from the demo?{" "}
+                Delete this note permanently?{" "}
                 <button
                   className="text-link danger-text"
                   onClick={() => {

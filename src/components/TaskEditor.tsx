@@ -32,6 +32,7 @@ export default function TaskEditor() {
   function save(e: React.FormEvent) {
     e.preventDefault();
     if (!task.title.trim()) return;
+    if (existing && !window.confirm("Apply changes to this task?")) return;
     update((d) => {
       const latest = d.tasks.find((item) => item.id === task.id);
       if (existing && !latest) return d;

@@ -9,7 +9,7 @@ import {
   Timer,
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { PageHeading } from "../components/ui";
 import { useApp } from "../state/AppContext";
 import { dateKey, displayDate, offsetDate } from "../lib/dates";
@@ -33,6 +33,11 @@ export default function StudentSupport() {
   const [params] = useSearchParams();
   const active =
     sections.find(({ id }) => id === params.get("tool"))?.id ?? "tutor";
+  useEffect(() => {
+    if (active === "wellbeing" && window.location.hash === "#companion") {
+      document.getElementById("companion")?.scrollIntoView({ block: "start" });
+    }
+  }, [active]);
   const { data } = useApp();
   const companion = data.companion ?? { name: "Pip", character: "owl" };
   const Character = characters[companion.character];
@@ -58,7 +63,10 @@ export default function StudentSupport() {
             </Link>
           ))}
         </nav>
-        <Link className="btn" to="?tool=wellbeing#companion">
+        <Link
+          className="btn companion-customize"
+          to="?tool=wellbeing#companion"
+        >
           <Character aria-hidden="true" size={18} /> Customize {companion.name}
         </Link>
       </div>
@@ -78,10 +86,17 @@ function StudyPlan() {
     ...data.tasks,
     ...shared.map((item) => ({ ...item, subject: item.className })),
   ];
-  const [taskId, setTaskId] = useState("");
+  const [taskName, setTaskName] = useState("");
   const [preview, setPreview] = useState<StudySession[]>([]);
   const [notice, setNotice] = useState("");
-  const task = tasks.find((t) => t.id === taskId && t.status !== "Completed");
+  const openTasks = tasks.filter((task) => task.status !== "Completed");
+  function taskLabel(task: (typeof tasks)[number]) {
+    return `${task.title} (${task.subject})`;
+  }
+  const matchingTasks = openTasks.filter(
+    (task) => taskLabel(task) === taskName,
+  );
+  const task = matchingTasks.length === 1 ? matchingTasks[0] : undefined;
   const due = task?.due && task.due >= dateKey() ? task.due : offsetDate(6);
   const deadlines = tasks
     .filter((t) => t.status !== "Completed" && t.due)
@@ -154,26 +169,24 @@ function StudyPlan() {
         </p>
         <label>
           Plan around a task (optional)
-          <select
-            value={taskId}
-            onChange={(e) => {
-              setTaskId(e.target.value);
+          <input
+            list="study-plan-tasks"
+            value={taskName}
+            onChange={(event) => {
+              setTaskName(event.currentTarget.value);
               setPreview([]);
               setNotice("");
             }}
-          >
-            <option value="">Choose my own goal</option>
-            {tasks
-              .filter((t) => t.status !== "Completed")
-              .map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.title}
-                </option>
-              ))}
-          </select>
+            placeholder="Type a task title or leave blank"
+          />
+          <datalist id="study-plan-tasks">
+            {openTasks.map((item) => (
+              <option key={item.id} value={taskLabel(item)} />
+            ))}
+          </datalist>
         </label>
         <form
-          key={taskId}
+          key={task?.id ?? ""}
           className="form"
           onSubmit={generate}
           onChange={() => {
@@ -416,7 +429,7 @@ const directory = [
   },
   {
     name: "Campus guidance office",
-    category: "Student services",
+    category: "Mental health",
     desc: "Look up your school’s guidance office on its campus website for counseling or referrals.",
   },
   {
@@ -428,6 +441,54 @@ const directory = [
     name: "Campus clinic or local health center",
     category: "Student services",
     desc: "Contact your campus clinic or local health center for help finding in-person care.",
+  },
+  {
+    name: "OWWA scholarship programs",
+    category: "Scholarships",
+    desc: "Check education assistance for eligible dependents of overseas Filipino workers.",
+    url: "https://scholarship.owwa.gov.ph/",
+  },
+  {
+    name: "CHED merit scholarship guidelines",
+    category: "Scholarships",
+    desc: "Review eligibility and application requirements for the merit scholarship.",
+    url: "https://ched.gov.ph/wp-content/uploads/CMO-No.-13-S.-2025-Revised-CMSP-guidelines.pdf",
+  },
+  {
+    name: "University of the Philippines",
+    category: "Admissions",
+    desc: "Check UPCAT announcements, requirements, and application dates.",
+    url: "https://upcat.up.edu.ph/",
+  },
+  {
+    name: "Polytechnic University of the Philippines",
+    category: "Admissions",
+    desc: "Find application schedules and entrance exam information by campus.",
+    url: "https://www.pup.edu.ph/iapply/",
+  },
+  {
+    name: "Ateneo undergraduate admissions",
+    category: "Admissions",
+    desc: "Review freshman application steps and admissions updates.",
+    url: "https://ateneo.admissions.ph/",
+  },
+  {
+    name: "UP Diliman Mental Health Network",
+    category: "Mental health",
+    desc: "Browse campus counseling and psychosocial support services for the UP Diliman community.",
+    url: "https://mentalhealth.upd.edu.ph/about-us",
+  },
+  {
+    name: "UP Diliman Office of Counseling and Guidance",
+    category: "Mental health",
+    desc: "Learn how eligible students can request counseling and guidance.",
+    url: "https://mentalhealth.upd.edu.ph/our-units/ocg",
+  },
+  {
+    name: "UP College of Education student support",
+    category: "Student services",
+    desc: "Find student helpdesk and academic support resources.",
+    url: "https://educ.upd.edu.ph/student-support/",
   },
 ];
 function Resources() {
@@ -441,7 +502,7 @@ function Resources() {
         .includes(query.trim().toLowerCase()),
   );
   return (
-    <section className="panel student-tool form">
+    <section className="panel student-tool form resource-directory">
       <h2>Student resources</h2>
       <div className="grid gap-3 sm:grid-cols-2">
         <label>
@@ -471,11 +532,15 @@ function Resources() {
         {matches.length} {matches.length === 1 ? "resource" : "resources"}{" "}
         found. Check each provider for current availability.
       </p>
-      <ul className="grid gap-4 sm:grid-cols-2">
+      <ul className="resource-grid">
         {matches.map((item) => (
-          <li className="panel student-tool form" key={item.name}>
+          <li
+            className="resource-card"
+            data-category={item.category}
+            key={item.name}
+          >
+            <span className="resource-category">{item.category}</span>
             <h3>{item.name}</h3>
-            <p className="helper">{item.category}</p>
             <p>{item.desc}</p>
             {item.url && (
               <a
@@ -484,7 +549,7 @@ function Resources() {
                 target="_blank"
                 rel="noreferrer"
               >
-                Visit {item.name} (opens in a new tab)
+                Visit official site
               </a>
             )}
           </li>
@@ -563,6 +628,8 @@ function Wellbeing() {
           onSubmit={(event) => {
             event.preventDefault();
             if (!name.trim()) return toast("Enter a companion name.");
+            if (!window.confirm("Apply changes to your study companion?"))
+              return;
             update((prev) => ({
               ...prev,
               companion: { name: name.trim(), character },

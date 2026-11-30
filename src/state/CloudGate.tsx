@@ -1,6 +1,11 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   createUserWithEmailAndPassword,
+  sendEmailVerification,
+  checkActionCode,
+  applyActionCode,
+  ActionCodeOperation,
+  reload,
   GoogleAuthProvider,
   onAuthStateChanged,
   sendPasswordResetEmail,
@@ -10,9 +15,14 @@ import {
 } from "@firebase/auth";
 import AuthPreview from "../components/AuthPreview";
 import BrandLogo from "../components/BrandLogo";
+import { Field } from "../components/ui";
 import { AppProvider } from "./AppContext";
-import { cloud, loadWorkspace } from "../services/cloud";
-import { firebaseAuth, signOutAccount } from "../services/firebase";
+import { cloud, loadWorkspace, saveWorkspace } from "../services/cloud";
+import {
+  firebaseAuth,
+  signOutAccount,
+  hasPassword,
+} from "../services/firebase";
 
 export default function CloudGate({ children }: { children: ReactNode }) {
   if (!firebaseAuth) return <AppProvider>{children}</AppProvider>;
@@ -31,6 +41,126 @@ function AccountGate({ children }: { children: ReactNode }) {
     );
   }
   if (!user) return <FirebaseLogin />;
+  return (
+    <VerifiedAccount key={user.uid} user={user}>
+      {children}
+    </VerifiedAccount>
+  );
+}
+
+function VerifiedAccount({
+  user,
+  children,
+}: {
+  user: User;
+  children: ReactNode;
+}) {
+  const [verified, setVerified] = useState(user.emailVerified);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  if (hasPassword(user) && !verified)
+    return (
+      <main className="auth-main min-h-dvh">
+        <section className="auth-form form">
+          <BrandLogo />
+          <h1>Verify your email</h1>
+          <p>Check {user.email} for a verification link, then return here.</p>
+          <div className="row wrap">
+            <button
+              className="btn primary"
+              disabled={busy}
+              onClick={() => void run(true)}
+            >
+              I verified my email
+            </button>
+            <button
+              className="btn"
+              disabled={busy}
+              onClick={() => void run(false)}
+            >
+              Resend verification email
+            </button>
+            <button
+              className="btn"
+              disabled={busy}
+              onClick={() =>
+                void signOutAccount().catch(() =>
+                  setMessage("Sign-out failed."),
+                )
+              }
+            >
+              Sign out
+            </button>
+          </div>
+          <form
+            className="form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const value = String(
+                new FormData(event.currentTarget).get("verification"),
+              ).trim();
+              void run(true, value);
+            }}
+          >
+            <Field label="Verification link or action code">
+              <input
+                name="verification"
+                required
+                maxLength={4096}
+                autoComplete="one-time-code"
+                disabled={busy}
+              />
+            </Field>
+            <button className="btn" disabled={busy}>
+              Verify email
+            </button>
+          </form>
+          <p role="status">{message}</p>
+        </section>
+      </main>
+    );
+  async function run(check: boolean, input?: string) {
+    setBusy(true);
+    setMessage("");
+    try {
+      if (check) {
+        if (input) {
+          const code = /^https?:/i.test(input)
+            ? new URL(input).searchParams.get("oobCode")
+            : input;
+          if (!code) {
+            setMessage(
+              "Paste the verification link from your email or its action code.",
+            );
+            return;
+          }
+          const action = await checkActionCode(firebaseAuth!, code);
+          if (
+            action.operation !== ActionCodeOperation.VERIFY_EMAIL ||
+            action.data.email?.toLowerCase() !== user.email?.toLowerCase()
+          ) {
+            setMessage("That verification code does not match this account.");
+            return;
+          }
+          await applyActionCode(firebaseAuth!, code);
+        }
+        await reload(user);
+        if (!user.emailVerified) {
+          setMessage("Email verification is still pending.");
+          return;
+        }
+        await user.getIdToken(true);
+        setVerified(true);
+      } else {
+        await sendEmailVerification(user);
+        setMessage("Verification email sent. Check your inbox or spam folder.");
+      }
+    } catch (failure) {
+      setMessage(authError(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <CloudWorkspace key={user.uid} user={user}>
       {children}
@@ -86,7 +216,12 @@ function FirebaseLogin() {
           "If an account uses that email, you'll receive a password reset link.",
         );
       } else if (isRegister) {
-        await createUserWithEmailAndPassword(auth, email.trim(), password);
+        const { user } = await createUserWithEmailAndPassword(
+          auth,
+          email.trim(),
+          password,
+        );
+        await sendEmailVerification(user);
       } else {
         await signInWithEmailAndPassword(auth, email.trim(), password);
       }
@@ -173,7 +308,11 @@ function FirebaseLogin() {
                 )}
               </div>
             )}
-            <button className="btn primary full" disabled={busy} aria-busy={busy}>
+            <button
+              className="btn primary full"
+              disabled={busy}
+              aria-busy={busy}
+            >
               {busy && <span className="auth-spinner" aria-hidden="true" />}
               {busy
                 ? "Please wait…"
@@ -229,7 +368,7 @@ function FirebaseLogin() {
           </div>
         </section>
       </main>
-      <AuthPreview />
+      <AuthPreview mode={mode} />
     </div>
   );
 }
@@ -252,6 +391,9 @@ function authError(failure: unknown) {
       return "This website domain hasn't been authorized in Firebase.";
     case "auth/operation-not-allowed":
       return "This sign-in method hasn't been enabled in Firebase.";
+    case "auth/invalid-action-code":
+    case "auth/expired-action-code":
+      return "This verification link or code is invalid or expired. Request a new email.";
     case "auth/popup-closed-by-user":
       return "The Google sign-in window was closed. You can try again.";
     case "auth/popup-blocked":
@@ -299,6 +441,116 @@ function CloudWorkspace({
       active = false;
     };
   }, [attempt, user.uid]);
+
+  const [savingProfile, setSavingProfile] = useState(false);
+  const profile = workspace?.data.profile;
+  if (
+    workspace &&
+    profile &&
+    (!profile.university || !profile.course || !profile.year)
+  ) {
+    const initial = workspace;
+    return (
+      <main className="auth-main min-h-dvh">
+        <form
+          className="auth-form form"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            const name = String(form.get("name")).trim();
+            const university = String(form.get("university")).trim();
+            const course = String(form.get("course")).trim();
+            const year = String(form.get("year")).trim();
+            if (!name || !university || !course || !year) {
+              setError("Complete all profile fields.");
+              return;
+            }
+            setSavingProfile(true);
+            setError("");
+            const data = {
+              ...initial.data,
+              profile: { ...profile, name, university, course, year },
+            };
+            try {
+              const revision = await saveWorkspace(
+                user.uid,
+                data,
+                initial.revision,
+              );
+              setWorkspace({ data, revision });
+            } catch (failure) {
+              setError(
+                failure instanceof Error
+                  ? failure.message
+                  : "Your profile could not be saved.",
+              );
+            } finally {
+              setSavingProfile(false);
+            }
+          }}
+        >
+          <BrandLogo />
+          <h1>Complete your student profile</h1>
+          <p>These details appear in your StudyTrack profile settings.</p>
+          <Field label="Full name">
+            <input
+              name="name"
+              autoComplete="name"
+              required
+              maxLength={100}
+              defaultValue={profile.name === "Student" ? "" : profile.name}
+            />
+          </Field>
+          <Field label="Account email">
+            <input readOnly value={user.email ?? profile.email} />
+          </Field>
+          <Field label="School or university">
+            <input
+              name="university"
+              required
+              maxLength={120}
+              defaultValue={profile.university}
+            />
+          </Field>
+          <Field label="Program or course">
+            <input
+              name="course"
+              required
+              maxLength={120}
+              defaultValue={profile.course}
+            />
+          </Field>
+          <Field label="Year level">
+            <input
+              name="year"
+              required
+              maxLength={40}
+              defaultValue={profile.year}
+              placeholder="e.g. 3rd Year"
+            />
+          </Field>
+          {error && (
+            <p role="alert" className="error">
+              {error}
+            </p>
+          )}
+          <button className="btn primary" disabled={savingProfile}>
+            {savingProfile ? "Saving..." : "Save profile and continue"}
+          </button>
+          <button
+            className="btn"
+            type="button"
+            disabled={savingProfile}
+            onClick={() =>
+              void signOutAccount().catch(() => setError("Sign-out failed."))
+            }
+          >
+            Sign out
+          </button>
+        </form>
+      </main>
+    );
+  }
 
   if (workspace)
     return (

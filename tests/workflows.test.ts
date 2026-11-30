@@ -1,3 +1,4 @@
+import { makeRecallQuiz } from "../src/services/lesson.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { saveTask, saveSession, sessionError } from "../src/lib/operations.ts";
@@ -146,4 +147,25 @@ test("browser repository round trips edits and handles corrupted or unavailable 
   });
   assert.equal(saveDemo(data), false);
   assert.match(loadDemo().error, /could not be loaded/);
+});
+
+test("offline practice quizzes use answers from the supplied study material", () => {
+  const material = [
+    "Photosynthesis converts light to stored energy.",
+    "Chlorophyll is a pigment that absorbs light.",
+    "Glucose stores chemical energy for the plant.",
+  ];
+  const questions = makeRecallQuiz(material);
+  assert.equal(questions.length, 3);
+  for (const [index, question] of questions.entries()) {
+    assert.match(question.question, /_____/);
+    assert.equal(question.explanation, material[index]);
+    assert.ok(
+      material[index]
+        .toLowerCase()
+        .includes(question.options[question.correct]),
+    );
+    assert.equal(new Set(question.options).size, question.options.length);
+  }
+  assert.deepEqual(makeRecallQuiz(["Too short."]), []);
 });

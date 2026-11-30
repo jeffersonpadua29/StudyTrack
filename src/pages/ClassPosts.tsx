@@ -115,6 +115,11 @@ export default function ClassPosts({
             className="form"
             onSubmit={async (event) => {
               event.preventDefault();
+              if (
+                draft?.id &&
+                !window.confirm("Apply changes to this class post?")
+              )
+                return;
               const fields = new FormData(event.currentTarget);
               if (
                 await change(

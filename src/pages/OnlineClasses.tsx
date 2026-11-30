@@ -855,6 +855,11 @@ export function OnlineClass({ id, tab }: { id: string; tab: string }) {
             className="form"
             onSubmit={(event) => {
               event.preventDefault();
+              if (
+                draft?.id &&
+                !window.confirm("Apply changes to this requirement?")
+              )
+                return;
               const fields = Object.fromEntries(
                 new FormData(event.currentTarget),
               );

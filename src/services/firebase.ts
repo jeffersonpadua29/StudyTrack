@@ -1,5 +1,5 @@
 import { initializeApp } from "@firebase/app";
-import { getAuth, signOut } from "@firebase/auth";
+import { getAuth, signOut, type User } from "@firebase/auth";
 
 const env = import.meta.env;
 const config = {
@@ -15,4 +15,11 @@ export const firebaseAuth = Object.values(config).every(Boolean)
 
 export async function signOutAccount() {
   if (firebaseAuth) await signOut(firebaseAuth);
+}
+
+export function hasPassword(user: User | null | undefined) {
+  return (
+    user?.providerData.some((provider) => provider.providerId === "password") ??
+    false
+  );
 }

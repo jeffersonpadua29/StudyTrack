@@ -44,6 +44,8 @@ export async function firebaseStudent(request) {
     const now = Math.floor(Date.now() / 1000);
     if (
       !protectedHeader.kid ||
+      (payload.firebase?.sign_in_provider === "password" &&
+        payload.email_verified !== true) ||
       !payload.sub ||
       payload.sub.length > 128 ||
       typeof payload.iat !== "number" ||

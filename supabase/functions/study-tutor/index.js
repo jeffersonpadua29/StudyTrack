@@ -108,11 +108,16 @@ Deno.serve(async (request) => {
         },
       }),
     });
-    if (!response.ok)
+    if (!response.ok) {
+      console.error("Tutor provider request failed", {
+        status: response.status,
+        requestId: response.headers.get("x-request-id"),
+      });
       return reply(
         { error: "The AI provider is unavailable. Please try again later." },
         502,
       );
+    }
     const result = await response.json();
     const output = result.output
       ?.flatMap((item) => item.content ?? [])

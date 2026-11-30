@@ -10,12 +10,7 @@ import {
   Timer,
 } from "lucide-react";
 import { useApp } from "../state/AppContext";
-import {
-  Field,
-  Icon,
-  Modal,
-  PageHeading,
-} from "../components/ui";
+import { Field, Icon, Modal, PageHeading } from "../components/ui";
 import { dateKey, monday, parseDate } from "../lib/dates";
 import type { StudySession } from "../types";
 import { sessionError, saveSession } from "../lib/operations";
@@ -36,14 +31,20 @@ export default function Planner() {
   const start = monday(week);
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth() + month, 1);
-  const monthLength = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 0).getDate();
-  const days = Array.from({ length: view === "week" ? 7 : monthLength }, (_, i) => {
-    const d = new Date(view === "week" ? start : monthStart);
-    d.setDate(d.getDate() + i);
-    return d;
-  });
+  const monthLength = new Date(
+    monthStart.getFullYear(),
+    monthStart.getMonth() + 1,
+    0,
+  ).getDate();
+  const days = Array.from(
+    { length: view === "week" ? 7 : monthLength },
+    (_, i) => {
+      const d = new Date(view === "week" ? start : monthStart);
+      d.setDate(d.getDate() + i);
+      return d;
+    },
+  );
   const current = editor && editor !== "new" ? editor : null;
-  const [selectedTask, setSelectedTask] = useState("");
   const requested = shared.find(
     (item) => item.id === params.get("requirement"),
   );
@@ -67,32 +68,38 @@ export default function Planner() {
     );
   }, [requested, setParams]);
   const visibleSessions = data.sessions.filter(
-    (s) => s.date >= dateKey(days[0]) && s.date <= dateKey(days[days.length - 1]),
+    (s) =>
+      s.date >= dateKey(days[0]) && s.date <= dateKey(days[days.length - 1]),
   );
   function open(session: StudySession | "new") {
     setEditor(session);
-    setSelectedTask(session === "new" ? "" : session.taskId);
     setError("");
     setConfirm(false);
   }
   function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    const task = plannerTasks.find((t) => t.id === selectedTask);
+
     const s: StudySession = {
       id: current?.id || crypto.randomUUID(),
       title: String(f.get("title")).trim(),
       date: String(f.get("date")),
       time: String(f.get("time")),
       hours: Number(f.get("hours")),
-      subject: task?.subject || String(f.get("subject")),
-      taskId: selectedTask,
+      subject: String(f.get("subject")).trim(),
+      taskId: current?.taskId ?? "",
     };
+    if (!s.subject) {
+      setError("Enter a subject for this study session.");
+      return;
+    }
     const error = sessionError(data.sessions, s);
     if (error) {
       setError(error);
       return;
     }
+    if (current?.id && !window.confirm("Apply changes to this study session?"))
+      return;
     update((d) => ({ ...d, sessions: saveSession(d.sessions, s) }));
     toast(current?.id ? "Study session updated." : "Study session scheduled.");
     setEditor(null);
@@ -103,7 +110,9 @@ export default function Planner() {
         title="Study planner"
         description="Schedule study sessions and track your available time."
       >
-        <Link className="btn" to="/support?tool=focus"><Icon icon={Timer} /> Focus timer</Link>
+        <Link className="btn" to="/support?tool=focus">
+          <Icon icon={Timer} /> Focus timer
+        </Link>
         <button className="btn primary" onClick={() => open("new")}>
           <Icon icon={Plus} />
           Schedule session
@@ -125,36 +134,72 @@ export default function Planner() {
           <button
             className="icon-btn"
             aria-label={`Previous ${view}`}
-            onClick={() => view === "week" ? setWeek(week - 1) : setMonth(month - 1)}
+            onClick={() =>
+              view === "week" ? setWeek(week - 1) : setMonth(month - 1)
+            }
           >
             <Icon icon={ChevronLeft} />
           </button>
           <h2>
-            {view === "month" ? monthStart.toLocaleDateString("en-US", { month: "long", year: "numeric" }) : (
+            {view === "month" ? (
+              monthStart.toLocaleDateString("en-US", {
+                month: "long",
+                year: "numeric",
+              })
+            ) : (
               <>
-                {days[0].toLocaleDateString("en-US", { month: "long", day: "numeric" })}
+                {days[0].toLocaleDateString("en-US", {
+                  month: "long",
+                  day: "numeric",
+                })}
                 {" ? "}
-                {days[6].toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                {days[6].toLocaleDateString("en-US", {
+                  month: "short",
+                  day: "numeric",
+                  year: "numeric",
+                })}
               </>
             )}
           </h2>
           <button
             className="icon-btn"
             aria-label={`Next ${view}`}
-            onClick={() => view === "week" ? setWeek(week + 1) : setMonth(month + 1)}
+            onClick={() =>
+              view === "week" ? setWeek(week + 1) : setMonth(month + 1)
+            }
           >
             <Icon icon={ChevronRight} />
           </button>
         </div>
         <div className="calendar-actions">
           <div className="view-switch" role="group" aria-label="Calendar view">
-            <button className="btn small" aria-pressed={view === "week"} onClick={() => setView("week")}>Week</button>
-            <button className="btn small" aria-pressed={view === "month"} onClick={() => setView("month")}>Month</button>
+            <button
+              className="btn small"
+              aria-pressed={view === "week"}
+              onClick={() => setView("week")}
+            >
+              Week
+            </button>
+            <button
+              className="btn small"
+              aria-pressed={view === "month"}
+              onClick={() => setView("month")}
+            >
+              Month
+            </button>
           </div>
-          <button className="btn small" onClick={() => view === "week" ? setWeek(0) : setMonth(0)}>This {view}</button>
+          <button
+            className="btn small"
+            onClick={() => (view === "week" ? setWeek(0) : setMonth(0))}
+          >
+            This {view}
+          </button>
         </div>
       </div>
-      <div className={`week-calendar ${view === "month" ? "month-calendar" : ""}`} key={dateKey(days[0]) + view}>
+      <div
+        className={`week-calendar ${view === "month" ? "month-calendar" : ""}`}
+        key={dateKey(days[0]) + view}
+      >
         {days.map((day) => {
           const key = dateKey(day);
           const sessions = visibleSessions
@@ -166,7 +211,13 @@ export default function Planner() {
             <section
               className={`calendar-day ${key === dateKey() ? "is-today" : ""}`}
               key={key}
-              style={view === "month" && day.getDate() === 1 ? { "--month-start": ((day.getDay() + 6) % 7) + 1 } as React.CSSProperties : undefined}
+              style={
+                view === "month" && day.getDate() === 1
+                  ? ({
+                      "--month-start": ((day.getDay() + 6) % 7) + 1,
+                    } as React.CSSProperties)
+                  : undefined
+              }
             >
               <header>
                 <span>
@@ -254,34 +305,13 @@ export default function Planner() {
                 placeholder="What will you focus on?"
               />
             </Field>
-            <Field label="Link a task (optional)">
-              <select
-                value={selectedTask}
-                onChange={(e) => setSelectedTask(e.target.value)}
-              >
-                <option value="">Independent study</option>
-                {plannerTasks
-                  .filter(
-                    (t) => t.status !== "Completed" || t.id === selectedTask,
-                  )
-                  .map((t) => (
-                    <option value={t.id} key={t.id}>
-                      {t.title}
-                    </option>
-                  ))}
-              </select>
-            </Field>
             <Field label="Subject">
-              <select
+              <input
                 name="subject"
-                disabled={!!selectedTask}
-                defaultValue={current?.subject}
-              >
-                {data.classes.map((c) => (
-                  <option key={c.id}>{c.name}</option>
-                ))}
-                <option>Personal study</option>
-              </select>
+                required
+                defaultValue={current?.subject || ""}
+                placeholder="e.g. Web development"
+              />
             </Field>
             <div className="form-grid">
               <Field label="Date">

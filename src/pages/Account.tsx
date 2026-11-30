@@ -1,3 +1,9 @@
+import {
+  EmailAuthProvider,
+  reauthenticateWithCredential,
+  updatePassword,
+} from "@firebase/auth";
+import { firebaseAuth, hasPassword } from "../services/firebase";
 import { readTheme, setTheme, type ThemePreference } from "../lib/theme";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -52,6 +58,7 @@ export function Profile() {
           className="form"
           onSubmit={async (e) => {
             e.preventDefault();
+            if (!window.confirm("Apply changes to your profile?")) return;
             const f = new FormData(e.currentTarget);
             const name = String(f.get("name")).trim();
             if (!name) {
@@ -204,17 +211,11 @@ export function Profile() {
               online={online}
             />
             <Field label="Year level">
-              <select name="year" defaultValue={data.profile.year}>
-                {[
-                  "1st year",
-                  "2nd year",
-                  "3rd year",
-                  "4th year",
-                  "Graduate student",
-                ].map((y) => (
-                  <option key={y}>{y}</option>
-                ))}
-              </select>
+              <input
+                name="year"
+                maxLength={40}
+                defaultValue={data.profile.year}
+              />
             </Field>
           </div>
           {error && (
@@ -232,6 +233,82 @@ export function Profile() {
     </>
   );
 }
+function PasswordSettings() {
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
+  const user = firebaseAuth?.currentUser;
+  if (!user?.email || !hasPassword(user)) return null;
+  const account = user;
+  return (
+    <section className="panel panel-padding appearance-panel">
+      <h2>Change password</h2>
+      <form
+        className="form"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const values = new FormData(form);
+          const current = String(values.get("current"));
+          const next = String(values.get("next"));
+          if (next !== values.get("confirm")) {
+            setStatus("New passwords don't match.");
+            return;
+          }
+          if (!window.confirm("Change your StudyTrack password?")) return;
+          setBusy(true);
+          setStatus("");
+          try {
+            await reauthenticateWithCredential(
+              account,
+              EmailAuthProvider.credential(account.email!, current),
+            );
+            await updatePassword(account, next);
+            form.reset();
+            setStatus("Your password was changed.");
+          } catch {
+            setStatus(
+              "Password change failed. Check your current password and try again.",
+            );
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <Field label="Current password">
+          <input
+            name="current"
+            type="password"
+            autoComplete="current-password"
+            required
+          />
+        </Field>
+        <Field label="New password">
+          <input
+            name="next"
+            type="password"
+            autoComplete="new-password"
+            minLength={8}
+            required
+          />
+        </Field>
+        <Field label="Confirm new password">
+          <input
+            name="confirm"
+            type="password"
+            autoComplete="new-password"
+            minLength={8}
+            required
+          />
+        </Field>
+        <button className="btn primary" disabled={busy}>
+          Change password
+        </button>
+        <p role="status">{status}</p>
+      </form>
+    </section>
+  );
+}
+
 export function Settings() {
   const { data, update, toast, online, signOut } = useApp();
   const [theme, selectTheme] = useState(readTheme);
@@ -271,14 +348,18 @@ export function Settings() {
         description="Make this workspace work for you."
       />
       <div className="settings-layout">
+        {online && <PasswordSettings />}
         <section className="panel panel-padding appearance-panel">
           <h2>Appearance</h2>
           <Field label="Color theme">
-            <select value={theme} onChange={(event) => {
-              const value = event.currentTarget.value as ThemePreference;
-              selectTheme(value);
-              setTheme(value);
-            }}>
+            <select
+              value={theme}
+              onChange={(event) => {
+                const value = event.currentTarget.value as ThemePreference;
+                selectTheme(value);
+                setTheme(value);
+              }}
+            >
               <option value="system">Match device</option>
               <option value="light">Light</option>
               <option value="dark">Dark</option>
@@ -471,8 +552,20 @@ export function Auth({
           </p>
           {(mode === "login" || mode === "register") && (
             <nav className="auth-mode" aria-label="Account action">
-              <Link className={mode === "login" ? "btn primary" : "btn"} aria-current={mode === "login" ? "page" : undefined} to="/login">Sign in</Link>
-              <Link className={mode === "register" ? "btn primary" : "btn"} aria-current={mode === "register" ? "page" : undefined} to="/register">Register</Link>
+              <Link
+                className={mode === "login" ? "btn primary" : "btn"}
+                aria-current={mode === "login" ? "page" : undefined}
+                to="/login"
+              >
+                Sign in
+              </Link>
+              <Link
+                className={mode === "register" ? "btn primary" : "btn"}
+                aria-current={mode === "register" ? "page" : undefined}
+                to="/register"
+              >
+                Register
+              </Link>
             </nav>
           )}
           <div className="demo-notice">
@@ -595,10 +688,8 @@ export function Auth({
         </div>
       </main>
       <AuthPreview
-        brand={
-          <Link to="/" aria-label="StudyTrack overview">
-            <BrandLogo />
-          </Link>
+        mode={
+          mode === "forgot" ? "reset" : mode === "setup" ? "register" : mode
         }
       />
     </div>

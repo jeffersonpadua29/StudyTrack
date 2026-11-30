@@ -68,3 +68,26 @@ export async function readLessonFile(file: File) {
     await loading.destroy();
   }
 }
+
+export function makeRecallQuiz(lines: string[]): QuizQuestion[] {
+  const entries = lines.flatMap((line) => {
+    const word = line.match(/\p{L}{6,}/u)?.[0];
+    return word ? [{ line, word }] : [];
+  });
+  const words = [...new Set(entries.map(({ word }) => word.toLowerCase()))];
+  if (words.length < 3) return [];
+  return entries.slice(0, 5).map(({ line, word }, index) => {
+    const distractors = words
+      .filter((value) => value !== word.toLowerCase())
+      .slice(0, 3);
+    const correct = index % (distractors.length + 1);
+    const options = [...distractors];
+    options.splice(correct, 0, word.toLowerCase());
+    return {
+      question: line.replace(word, "_____"),
+      options,
+      correct,
+      explanation: line,
+    };
+  });
+}

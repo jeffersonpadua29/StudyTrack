@@ -675,6 +675,7 @@ function PrivateClassWorkspace() {
               e.preventDefault();
               const f = new FormData(e.currentTarget);
               const name = String(f.get("name"));
+              if (!window.confirm("Apply changes to this class?")) return;
               update((d) => ({
                 ...d,
                 classes: d.classes.map((x) =>
