@@ -1,3 +1,4 @@
+import { readTheme, setTheme, type ThemePreference } from "../lib/theme";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, Check, Upload, LogOut, ShieldCheck } from "lucide-react";
@@ -233,6 +234,7 @@ export function Profile() {
 }
 export function Settings() {
   const { data, update, toast, online, signOut } = useApp();
+  const [theme, selectTheme] = useState(readTheme);
   const [reset, setReset] = useState(false);
   const navigate = useNavigate();
   const toggles = [
@@ -269,6 +271,20 @@ export function Settings() {
         description="Make this workspace work for you."
       />
       <div className="settings-layout">
+        <section className="panel panel-padding appearance-panel">
+          <h2>Appearance</h2>
+          <Field label="Color theme">
+            <select value={theme} onChange={(event) => {
+              const value = event.currentTarget.value as ThemePreference;
+              selectTheme(value);
+              setTheme(value);
+            }}>
+              <option value="system">Match device</option>
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+            </select>
+          </Field>
+        </section>
         <section className="panel settings-panel">
           <div className="panel-padding">
             <h2>Notifications & privacy</h2>
@@ -453,6 +469,12 @@ export function Auth({
                 ? "Tell your classmates a little about yourself."
                 : "Your academic workspace is ready when you are."}
           </p>
+          {(mode === "login" || mode === "register") && (
+            <nav className="auth-mode" aria-label="Account action">
+              <Link className={mode === "login" ? "btn primary" : "btn"} aria-current={mode === "login" ? "page" : undefined} to="/login">Sign in</Link>
+              <Link className={mode === "register" ? "btn primary" : "btn"} aria-current={mode === "register" ? "page" : undefined} to="/register">Register</Link>
+            </nav>
+          )}
           <div className="demo-notice">
             <ShieldCheck size={18} />
             <span>

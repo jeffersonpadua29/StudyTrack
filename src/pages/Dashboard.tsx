@@ -1,12 +1,15 @@
 import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { classAction, type ClassDirectory } from "../services/classes";
+import { classAction, type ClassDetails, type ClassDirectory } from "../services/classes";
 import { useLiveUpdates } from "../lib/liveUpdates";
 import { useSharedWork } from "../state/useSharedWork";
 import {
   ArrowUpRight,
   CalendarDays,
   Clock3,
+  CheckCircle2,
+  ListTodo,
+  Timer,
   GraduationCap,
   Megaphone,
   NotebookPen,
@@ -16,6 +19,7 @@ import ClassCard from "../components/ClassCard";
 import { useApp } from "../state/AppContext";
 import {
   AddTaskButton,
+  Empty,
   Icon,
   SectionHeading,
   Subject,
@@ -58,31 +62,40 @@ export default function Dashboard() {
   const shared = useSharedWork(online);
   const [sharedClasses, setSharedClasses] =
     useState<ClassDirectory["classes"]>();
+  const [sharedAnnouncements, setSharedAnnouncements] = useState<
+    { id: string; classId: string; className: string; title: string; date: string }[]
+  >([]);
+  const [classesError, setClassesError] = useState(false);
+
+  async function loadClasses(active = () => true) {
+    try {
+      const { classes } = await classAction<ClassDirectory>("list");
+      if (!active()) return;
+      setSharedClasses(classes);
+      setClassesError(false);
+      const details = await Promise.allSettled(classes.map(async (classroom) => {
+        const detail = await classAction<ClassDetails>("detail", { classId: classroom.id });
+        return (detail.posts ?? []).filter((post) => post.kind === "announcement").map((post) => ({
+          id: post.id, classId: classroom.id, className: classroom.name,
+          title: post.title, date: post.date,
+        }));
+      }));
+      if (!active()) return;
+      setSharedAnnouncements((previous) => details.flatMap((result, index) =>
+        result.status === "fulfilled" ? result.value : previous.filter((post) => post.classId === classes[index].id)
+      ));
+    } catch {
+      if (active()) setClassesError(true);
+    }
+  }
+
   useEffect(() => {
     if (!online) return;
     let active = true;
-    classAction<ClassDirectory>("list").then(
-      (result) => {
-        if (active) setSharedClasses(result.classes);
-      },
-      () => {},
-    );
-    return () => {
-      active = false;
-    };
+    void loadClasses(() => active);
+    return () => { active = false; };
   }, [online]);
-  useLiveUpdates(async () => {
-    try {
-      const { classes } = await classAction<ClassDirectory>("list");
-      setSharedClasses((previous) =>
-        JSON.stringify(previous) === JSON.stringify(classes)
-          ? previous
-          : classes,
-      );
-    } catch {
-      /* Keep the previous class cards if temporarily disconnected. */
-    }
-  }, online);
+  useLiveUpdates(loadClasses, online);
 
   const classCards = [
     ...(sharedClasses ?? []).map((item) => ({
@@ -105,26 +118,39 @@ export default function Dashboard() {
   const now = new Date();
   const today = dateKey(now);
   const upcomingShared = shared
-    .filter((item) => item.status !== "Completed")
+    .filter((item) => item.status !== "Completed" && item.due)
+    .sort((a, b) => a.due.localeCompare(b.due))
     .slice(0, 3);
   const completed = data.tasks.filter((task) => task.status === "Completed");
   const pending = data.tasks.filter((task) => task.status !== "Completed");
-  const overdue = pending.filter(isOverdue).length;
+  const overdue = pending.filter((task) => task.due && isOverdue(task)).length;
   const ordered = pending
     .filter((task) => task.due)
     .sort((a, b) => a.due.localeCompare(b.due));
-  const nextExam = ordered.find(
-    (task) => task.type === "Examination" && task.due >= today,
-  );
+  const nextExam = [
+    ...ordered.filter((task) => task.type === "Examination"),
+    ...shared.filter((task) => task.status !== "Completed" && /^exam(ination)?$/i.test(task.kind))
+      .map((task) => ({ ...task, subject: task.className })),
+  ].filter((task) => task.due >= today).sort((a, b) => a.due.localeCompare(b.due))[0];
+  const examDays = nextExam ? Math.round(
+    (parseDate(nextExam.due).getTime() - parseDate(today).getTime()) / 86_400_000
+  ) : 0;
   const sessions = data.sessions
     .filter((session) => session.date === today)
     .sort((a, b) => a.time.localeCompare(b.time));
-  const announcements = data.announcements
-    .filter((item) =>
-      data.classes.some((classroom) => classroom.id === item.classId),
-    )
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .slice(0, 2);
+  const announcements = [
+    ...sharedAnnouncements,
+    ...data.announcements.flatMap((item) => {
+      const classroom = data.classes.find((classroom) => classroom.id === item.classId);
+      return classroom ? [{ ...item, className: classroom.name }] : [];
+    }),
+  ].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
+  const stats = [
+    { icon: CheckCircle2, label: "Completed tasks", value: completed.length, to: "/tasks?status=Completed" },
+    { icon: ListTodo, label: "Pending tasks", value: pending.length, to: "/tasks" },
+    { icon: CalendarDays, label: "Today?s sessions", value: sessions.length, to: "/planner" },
+    { icon: Timer, label: "Focus timer", value: "Start", to: "/support?tool=focus" },
+  ];
   const percent = data.tasks.length
     ? Math.round((completed.length / data.tasks.length) * 100)
     : 0;
@@ -161,20 +187,30 @@ export default function Dashboard() {
         <AddTaskButton />
       </header>
 
+      <nav className="overview-stats" aria-label="Productivity insights">
+        {stats.map(({ icon, label, value, to }) => (
+          <Link to={to} className="panel overview-stat" key={label}>
+            <span className="overview-icon"><Icon icon={icon} /></span>
+            <span><small>{label}</small><strong>{value}</strong></span>
+            <Icon icon={ArrowUpRight} size={15} />
+          </Link>
+        ))}
+      </nav>
+
       <div className="overview-content">
         <div className="overview-column">
           <section className="panel overview-panel">
             <SectionHeading
               title="Upcoming deadlines"
               to="/tasks"
-              action="View tasks"
+              action="View all tasks"
             />
             {ordered.length ? (
               ordered
                 .slice(0, 4)
-                .map((task) => <TaskRow key={task.id} task={task} compact />)
+                .map((task) => <TaskRow key={task.id} task={task} compact showPriority />)
             ) : (
-              <p className="overview-empty">No open tasks with deadlines.</p>
+              <Empty title="You?re all caught up!" description="Enjoy some free time or plan your next task." />
             )}
           </section>
           {upcomingShared.length > 0 && (
@@ -208,7 +244,11 @@ export default function Dashboard() {
               to="/classes"
               action="View classes"
             />
-            {classCards.length > 0 ? (
+            {online && !sharedClasses && !classesError ? (
+              <div role="status" className="study-skeleton" aria-label="Loading classes" />
+            ) : classesError && !classCards.length ? (
+              <p className="panel overview-empty">Classes are temporarily unavailable. <Link className="text-link" to="/classes">Open My classes</Link></p>
+            ) : classCards.length > 0 ? (
               <div className="overview-class-list">
                 {classCards.map((classroom) => (
                   <ClassCard
@@ -256,6 +296,7 @@ export default function Dashboard() {
                     </span>
                     <span aria-hidden="true" className="overview-week-track">
                       <i
+                        title={`${count} completed`}
                         style={{
                           height: count
                             ? `${(count / chartMax) * 100}%`
@@ -301,9 +342,7 @@ export default function Dashboard() {
                 ))}
               </ul>
             ) : (
-              <p className="overview-empty">
-                No study sessions scheduled today.
-              </p>
+              <Empty title="Your study schedule is clear." description="Add a session in the planner to make time for your next subject." />
             )}
           </section>
           <section className="panel overview-panel overview-exam">
@@ -315,6 +354,7 @@ export default function Dashboard() {
               {nextExam ? (
                 <>
                   <strong>{nextExam.title}</strong>
+                  <span className="exam-countdown">{examDays === 0 ? "Today" : `${examDays} ${examDays === 1 ? "day" : "days"} away`}</span>
                   <p>
                     <time dateTime={nextExam.due}>
                       {displayDate(nextExam.due)}
@@ -344,20 +384,16 @@ export default function Dashboard() {
                       <div>
                         <strong>{item.title}</strong>
                         <small>
-                          {
-                            data.classes.find(
-                              (classroom) => classroom.id === item.classId,
-                            )?.name
-                          }
+                          {item.className}
                         </small>
                       </div>
-                      <time dateTime={item.date}>{displayDate(item.date)}</time>
+                      <time dateTime={item.date}>{displayDate(item.date.slice(0, 10))}</time>
                     </Link>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="overview-empty">No announcements yet.</p>
+              <Empty title="Nothing new for now." description="Your class updates will appear here." />
             )}
           </section>
         </div>

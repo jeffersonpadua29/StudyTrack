@@ -54,7 +54,7 @@ export function Empty({
 }) {
   return (
     <div className="empty">
-      <BookOpen size={32} />
+      <BookOpen size={28} aria-hidden="true" />
       <h3>{title}</h3>
       <p>{description}</p>
       {children}
@@ -225,9 +225,11 @@ export function SectionHeading({
 export function TaskRow({
   task,
   compact = false,
+  showPriority = !compact,
 }: {
   task: Task;
   compact?: boolean;
+  showPriority?: boolean;
 }) {
   const { viewTask } = useApp();
   const { toggle } = useTaskActions();
@@ -243,7 +245,7 @@ export function TaskRow({
         onClick={() => toggle(task)}
       >
         {task.status === "Completed" ? (
-          <Check size={14} />
+          <Check size={14} aria-hidden="true" />
         ) : task.status === "In Progress" ? (
           <Circle size={10} />
         ) : null}
@@ -252,7 +254,7 @@ export function TaskRow({
         <strong>{task.title}</strong>
         <Subject name={task.subject} />
       </button>
-      {!compact && (
+      {showPriority && (
         <Badge
           tone={
             task.priority === "High"

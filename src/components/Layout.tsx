@@ -1,5 +1,5 @@
 import { useNotifications } from "../state/useNotifications";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   NavLink,
   Link,
@@ -55,10 +55,23 @@ export default function Layout() {
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [inboxOpen, setInboxOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [q, setQ] = useState("");
   const navigate = useNavigate();
   const location = useLocation();
   const inbox = useNotifications();
+  useEffect(() => {
+    function dismiss(event: KeyboardEvent) {
+      if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
+      setOpen(false);
+      setProfileOpen(false);
+      setInboxOpen(false);
+      setSearchOpen(false);
+    }
+    window.addEventListener("keydown", dismiss);
+    return () => window.removeEventListener("keydown", dismiss);
+  }, []);
   const unread = inbox.items.filter((n) => !n.read).length;
   const title = location.pathname.startsWith("/classes/")
     ? "Class workspace"
@@ -103,6 +116,7 @@ export default function Layout() {
                   key={i.to}
                   to={i.to}
                   end={i.to === "/"}
+                  title={collapsed ? i.label : undefined}
                   onClick={() => setOpen(false)}
                   className={({ isActive }) =>
                     `nav-item ${isActive ? "active" : ""}`
@@ -122,6 +136,7 @@ export default function Layout() {
           <NavLink
             className="nav-item"
             to="/settings"
+            title={collapsed ? "Settings" : undefined}
             onClick={() => setOpen(false)}
           >
             <Icon icon={Settings} />
@@ -129,6 +144,8 @@ export default function Layout() {
           </NavLink>
           <Link
             className="sidebar-user"
+            title={collapsed ? "Your profile" : undefined}
+            aria-label="Your profile"
             to="/profile"
             onClick={() => setOpen(false)}
           >
@@ -164,33 +181,66 @@ export default function Layout() {
           </div>
           <div className="topbar-actions">
             <form
-              className="global-search"
+              className={`global-search ${searchOpen ? "search-open" : ""}`}
               onSubmit={(e) => {
                 e.preventDefault();
                 navigate(`/tasks?q=${encodeURIComponent(q)}`);
                 setQ("");
+                setSearchOpen(false);
               }}
             >
               <Icon icon={Search} size={16} />
               <input
+                autoFocus={searchOpen}
                 aria-label="Search tasks"
                 placeholder="Search tasks"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
               />
             </form>
-            <Link
-              className="icon-btn notification-bell"
-              to="/notifications"
-              aria-label={`Notifications, ${unread} unread`}
-            >
-              <Icon icon={Bell} />
-              {unread > 0 && <i />}
-            </Link>
+            <button className="icon-btn compact-search" aria-label="Search tasks"
+              aria-expanded={searchOpen} onClick={() => {
+                setSearchOpen(!searchOpen);
+                setInboxOpen(false);
+                setProfileOpen(false);
+              }}>
+              <Icon icon={Search} />
+            </button>
+            <div className="profile-menu">
+              <button className="icon-btn notification-bell"
+                aria-label={`Notifications, ${unread} unread`}
+                aria-expanded={inboxOpen}
+                onClick={() => {
+                  setInboxOpen(!inboxOpen);
+                  setSearchOpen(false);
+                  setProfileOpen(false);
+                }}>
+                <Icon icon={Bell} />
+                {unread > 0 && <i />}
+              </button>
+              {inboxOpen && <>
+                <button className="menu-scrim" aria-label="Close notifications" onClick={() => setInboxOpen(false)} />
+                <div className="dropdown inbox-dropdown">
+                  <h2>Notifications</h2>
+                  {inbox.items.slice(0, 4).map((notice) => (
+                    <Link key={notice.id} to={notice.to || "/notifications"} onClick={() => setInboxOpen(false)}>
+                      <span><strong>{notice.title}</strong><small>{notice.kind}</small></span>
+                      {!notice.read && <span className="inbox-unread" aria-label="Unread" />}
+                    </Link>
+                  ))}
+                  {!inbox.items.length && <p>You?re all caught up.</p>}
+                  <Link to="/notifications" onClick={() => setInboxOpen(false)}>Open notification center</Link>
+                </div>
+              </>}
+            </div>
             <div className="profile-menu">
               <button
                 className="profile-trigger"
-                onClick={() => setProfileOpen(!profileOpen)}
+                onClick={() => {
+                  setProfileOpen(!profileOpen);
+                  setInboxOpen(false);
+                  setSearchOpen(false);
+                }}
                 aria-label="Account menu"
                 aria-expanded={profileOpen}
               >
@@ -239,7 +289,9 @@ export default function Layout() {
               )}
             </div>
           )}
-          <Outlet context={inbox} />
+          <div className="route-content" key={location.pathname}>
+            <Outlet context={inbox} />
+          </div>
           <StudyCompanion />
         </main>
         <footer className="app-footer">

@@ -216,7 +216,7 @@ textarea::placeholder {
     transition: none;
   }
 }
-@media (prefers-color-scheme: dark) {
+@scope (:root[data-theme="dark"]) {
   :is(.badge, .subject, .nav-count, .avatar) {
     color: var(--st-text);
     background: var(--st-accent-surface);

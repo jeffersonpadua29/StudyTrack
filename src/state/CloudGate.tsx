@@ -173,7 +173,8 @@ function FirebaseLogin() {
                 )}
               </div>
             )}
-            <button className="btn primary full" disabled={busy}>
+            <button className="btn primary full" disabled={busy} aria-busy={busy}>
+              {busy && <span className="auth-spinner" aria-hidden="true" />}
               {busy
                 ? "Please wait…"
                 : isReset

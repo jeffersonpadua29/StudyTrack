@@ -1,0 +1,29 @@
+{
+  "id": "./",
+  "name": "StudyTrack",
+  "short_name": "StudyTrack",
+  "description": "Plan study sessions, manage coursework, and keep up with your classes.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f8f4ef",
+  "theme_color": "#f8f4ef",
+  "icons": [
+    {
+      "src": "icons/studytrack-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/studytrack-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/studytrack-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useSharedWork } from "../state/useSharedWork";
 import {
   ChevronLeft,
@@ -7,15 +7,14 @@ import {
   Plus,
   Clock3,
   AlertCircle,
+  Timer,
 } from "lucide-react";
 import { useApp } from "../state/AppContext";
 import {
-  Badge,
   Field,
   Icon,
   Modal,
   PageHeading,
-  Subject,
 } from "../components/ui";
 import { dateKey, monday, parseDate } from "../lib/dates";
 import type { StudySession } from "../types";
@@ -28,13 +27,18 @@ export default function Planner() {
     ...data.tasks,
     ...shared.map((item) => ({ ...item, subject: item.className })),
   ];
+  const [view, setView] = useState<"week" | "month">("week");
   const [week, setWeek] = useState(0);
+  const [month, setMonth] = useState(0);
   const [editor, setEditor] = useState<StudySession | "new" | null>(null);
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState(false);
   const start = monday(week);
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(start);
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth() + month, 1);
+  const monthLength = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 0).getDate();
+  const days = Array.from({ length: view === "week" ? 7 : monthLength }, (_, i) => {
+    const d = new Date(view === "week" ? start : monthStart);
     d.setDate(d.getDate() + i);
     return d;
   });
@@ -62,8 +66,8 @@ export default function Planner() {
       { replace: true },
     );
   }, [requested, setParams]);
-  const weekSessions = data.sessions.filter(
-    (s) => s.date >= dateKey(days[0]) && s.date <= dateKey(days[6]),
+  const visibleSessions = data.sessions.filter(
+    (s) => s.date >= dateKey(days[0]) && s.date <= dateKey(days[days.length - 1]),
   );
   function open(session: StudySession | "new") {
     setEditor(session);
@@ -99,6 +103,7 @@ export default function Planner() {
         title="Study planner"
         description="Schedule study sessions and track your available time."
       >
+        <Link className="btn" to="/support?tool=focus"><Icon icon={Timer} /> Focus timer</Link>
         <button className="btn primary" onClick={() => open("new")}>
           <Icon icon={Plus} />
           Schedule session
@@ -107,52 +112,52 @@ export default function Planner() {
       <div className="planner-summary">
         <div>
           <Clock3 size={20} />
-          <strong>{weekSessions.reduce((a, s) => a + s.hours, 0)}h</strong>
-          <span>planned this week</span>
+          <strong>{visibleSessions.reduce((a, s) => a + s.hours, 0)}h</strong>
+          <span>planned this {view}</span>
         </div>
         <div>
           <span>Daily study capacity</span>
           <strong>{data.settings.dailyHours}h</strong>
         </div>
-        <Badge tone="indigo">Balance matters</Badge>
       </div>
       <div className="calendar-toolbar">
         <div className="row">
           <button
             className="icon-btn"
-            aria-label="Previous week"
-            onClick={() => setWeek((w) => w - 1)}
+            aria-label={`Previous ${view}`}
+            onClick={() => view === "week" ? setWeek(week - 1) : setMonth(month - 1)}
           >
             <Icon icon={ChevronLeft} />
           </button>
           <h2>
-            {days[0].toLocaleDateString("en-US", {
-              month: "long",
-              day: "numeric",
-            })}{" "}
-            –{" "}
-            {days[6].toLocaleDateString("en-US", {
-              month: "short",
-              day: "numeric",
-              year: "numeric",
-            })}
+            {view === "month" ? monthStart.toLocaleDateString("en-US", { month: "long", year: "numeric" }) : (
+              <>
+                {days[0].toLocaleDateString("en-US", { month: "long", day: "numeric" })}
+                {" ? "}
+                {days[6].toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+              </>
+            )}
           </h2>
           <button
             className="icon-btn"
-            aria-label="Next week"
-            onClick={() => setWeek((w) => w + 1)}
+            aria-label={`Next ${view}`}
+            onClick={() => view === "week" ? setWeek(week + 1) : setMonth(month + 1)}
           >
             <Icon icon={ChevronRight} />
           </button>
         </div>
-        <button className="btn small" onClick={() => setWeek(0)}>
-          This week
-        </button>
+        <div className="calendar-actions">
+          <div className="view-switch" role="group" aria-label="Calendar view">
+            <button className="btn small" aria-pressed={view === "week"} onClick={() => setView("week")}>Week</button>
+            <button className="btn small" aria-pressed={view === "month"} onClick={() => setView("month")}>Month</button>
+          </div>
+          <button className="btn small" onClick={() => view === "week" ? setWeek(0) : setMonth(0)}>This {view}</button>
+        </div>
       </div>
-      <div className="week-calendar">
+      <div className={`week-calendar ${view === "month" ? "month-calendar" : ""}`} key={dateKey(days[0]) + view}>
         {days.map((day) => {
           const key = dateKey(day);
-          const sessions = weekSessions
+          const sessions = visibleSessions
             .filter((s) => s.date === key)
             .sort((a, b) => a.time.localeCompare(b.time));
           const total = sessions.reduce((a, s) => a + s.hours, 0);
@@ -161,6 +166,7 @@ export default function Planner() {
             <section
               className={`calendar-day ${key === dateKey() ? "is-today" : ""}`}
               key={key}
+              style={view === "month" && day.getDate() === 1 ? { "--month-start": ((day.getDay() + 6) % 7) + 1 } as React.CSSProperties : undefined}
             >
               <header>
                 <span>
@@ -195,7 +201,7 @@ export default function Planner() {
                     )}
                   </button>
                 ))}
-                {!sessions.length && (
+                {!sessions.length && view === "week" && (
                   <span className="free-day">No sessions scheduled</span>
                 )}
                 <button
@@ -214,7 +220,7 @@ export default function Planner() {
                   }
                 >
                   <Plus size={16} />
-                  <span>Add session</span>
+                  {view === "week" && <span>Add session</span>}
                 </button>
                 {overloaded && (
                   <p className="overload">
