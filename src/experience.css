@@ -814,3 +814,148 @@ progress::-webkit-progress-value {
     width: 100%;
   }
 }
+
+.password-strength {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.75rem;
+  border-radius: var(--st-radius-control);
+  background: var(--st-background);
+  font-size: 0.84rem;
+}
+.password-strength strong {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+.password-strength strong span {
+  color: var(--st-accent);
+}
+.password-strength[data-score="5"] strong span,
+.password-strength li[data-met="true"] {
+  color: var(--st-success);
+}
+.password-strength meter {
+  width: 100%;
+  height: 0.6rem;
+}
+.password-strength ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+.password-strength li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--st-muted);
+}
+
+.study-companion .companion-chat {
+  padding: 0;
+  gap: 0;
+  border-radius: 1.15rem;
+}
+.companion-chat .companion-heading {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--st-divider);
+}
+.companion-heading small {
+  display: block;
+  color: var(--st-muted);
+  font-size: 0.75rem;
+}
+.companion-avatar {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--st-accent-surface);
+  color: var(--st-accent);
+}
+.companion-log {
+  display: grid;
+  gap: 0.5rem;
+  max-height: min(14rem, 28dvh);
+  overflow: auto;
+  padding: 0.8rem;
+}
+.companion-message {
+  justify-self: start;
+  max-width: 88%;
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.8rem 0.8rem 0.8rem 0.25rem;
+  background: var(--st-background);
+  overflow-wrap: anywhere;
+  font-size: 0.86rem;
+}
+.companion-message[data-from="student"] {
+  justify-self: end;
+  border-radius: 0.8rem 0.8rem 0.25rem 0.8rem;
+  background: var(--st-accent-surface);
+}
+.companion-quick,
+.companion-tracks,
+.companion-player,
+.companion-composer,
+.companion-options {
+  padding: 0.6rem 0.75rem;
+}
+.companion-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.companion-tracks {
+  display: grid;
+  gap: 0.35rem;
+}
+.companion-tracks button {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.companion-player iframe {
+  display: block;
+  aspect-ratio: 16 / 9;
+}
+.companion-composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.4rem;
+  border-top: 1px solid var(--st-divider);
+}
+.companion-composer input {
+  min-width: 0;
+}
+.companion-options {
+  color: var(--st-muted);
+  font-size: 0.8rem;
+}
+.companion-options summary {
+  cursor: pointer;
+}
+.companion-options :is(a, label) {
+  display: block;
+  margin-top: 0.45rem;
+}
+.companion-pet {
+  position: relative;
+}
+.companion-headphones {
+  position: absolute;
+  right: -0.2rem;
+  top: -0.2rem;
+  padding: 0.2rem;
+  border-radius: 50%;
+  color: var(--st-ink);
+  background: var(--st-action);
+}

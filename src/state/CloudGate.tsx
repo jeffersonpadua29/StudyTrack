@@ -1,3 +1,5 @@
+import PasswordStrength from "../components/PasswordStrength";
+import { acceptsPassword } from "../lib/password";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   createUserWithEmailAndPassword,
@@ -171,6 +173,8 @@ function VerifiedAccount({
 function FirebaseLogin() {
   const [mode, setMode] = useState<"login" | "register" | "reset">("login");
   const [email, setEmail] = useState("");
+  const [registrationPassword, setRegistrationPassword] = useState("");
+  const [existingEmail, setExistingEmail] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -185,18 +189,25 @@ function FirebaseLogin() {
 
   function changeMode(next: typeof mode) {
     setMode(next);
+    setRegistrationPassword("");
+    setExistingEmail(false);
     setShowPassword(false);
     setError("");
     setNotice("");
   }
 
   async function run(action: () => Promise<unknown>) {
+    if (busy) return;
+    setExistingEmail(false);
     setError("");
     setNotice("");
     setBusy(true);
     try {
       await action();
     } catch (failure) {
+      setExistingEmail(
+        isRegister && errorCode(failure) === "auth/email-already-in-use",
+      );
       setError(authError(failure));
     } finally {
       setBusy(false);
@@ -208,6 +219,12 @@ function FirebaseLogin() {
     const password = String(
       new FormData(event.currentTarget).get("password") ?? "",
     );
+    if (isRegister && !acceptsPassword(password)) {
+      setError(
+        "Meet all five password requirements before creating an account.",
+      );
+      return;
+    }
     void run(async () => {
       const auth = firebaseAuth!;
       if (isReset) {
@@ -288,7 +305,13 @@ function FirebaseLogin() {
                   id="account-password"
                   name="password"
                   type={showPassword ? "text" : "password"}
-                  minLength={isRegister ? 8 : undefined}
+                  minLength={isRegister ? 12 : undefined}
+                  onChange={
+                    isRegister
+                      ? (event) =>
+                          setRegistrationPassword(event.currentTarget.value)
+                      : undefined
+                  }
                   autoComplete={
                     isRegister ? "new-password" : "current-password"
                   }
@@ -304,7 +327,10 @@ function FirebaseLogin() {
                   {showPassword ? "Hide password" : "Show password"}
                 </button>
                 {isRegister && (
-                  <small id="password-hint">Use at least 8 characters.</small>
+                  <PasswordStrength
+                    id="password-hint"
+                    value={registrationPassword}
+                  />
                 )}
               </div>
             )}
@@ -323,7 +349,7 @@ function FirebaseLogin() {
                     : "Sign in"}
             </button>
           </form>
-          {!isReset && (
+          {mode === "login" && (
             <button
               className="btn full"
               disabled={busy}
@@ -342,6 +368,24 @@ function FirebaseLogin() {
             <p className="error" role="alert">
               {error}
             </p>
+          )}
+          {existingEmail && (
+            <div className="row wrap">
+              <button
+                type="button"
+                className="btn"
+                onClick={() => changeMode("login")}
+              >
+                Sign in with this email
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => changeMode("reset")}
+              >
+                Reset password
+              </button>
+            </div>
           )}
           {notice && <p role="status">{notice}</p>}
           <div className="auth-footer flex flex-wrap gap-4">
@@ -373,18 +417,21 @@ function FirebaseLogin() {
   );
 }
 
+function errorCode(failure: unknown) {
+  return failure && typeof failure === "object" && "code" in failure
+    ? failure.code
+    : "";
+}
+
 function authError(failure: unknown) {
-  const code =
-    failure && typeof failure === "object" && "code" in failure
-      ? failure.code
-      : "";
-  switch (code) {
+  switch (errorCode(failure)) {
     case "auth/invalid-credential":
       return "That email or password didn't match. Check your details or reset your password.";
     case "auth/email-already-in-use":
-      return "You can sign in with this email or reset your password.";
+      return "An account already uses this email.";
     case "auth/user-not-found":
       return "If an account uses that email, request a password reset from the sign-in page.";
+    case "auth/password-does-not-meet-requirements":
     case "auth/weak-password":
       return "Choose a stronger password.";
     case "auth/unauthorized-domain":

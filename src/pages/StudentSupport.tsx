@@ -398,6 +398,19 @@ function Progress() {
 
 const directory = [
   {
+    name: "TUP Manila Career Guidance and Counseling",
+    category: "Mental health",
+    desc: "Find individual and group counseling, academic guidance, and consultation through the Manila campus.",
+    url: "https://www.tup.edu.ph/pages/students/office-of-student-affairs",
+  },
+  {
+    name: "TUP Manila Office of Student Affairs",
+    category: "Student services",
+    desc: "Find Manila campus student welfare, financial aid, health services, and campus support.",
+    url: "https://www.tup.edu.ph/pages/students/office-of-student-affairs",
+  },
+
+  {
     name: "Bagong Pilipinas Merit Scholarship",
     category: "Scholarships",
     desc: "CHED scholarship information for eligible students entering priority programs.",
@@ -471,18 +484,6 @@ const directory = [
     category: "Admissions",
     desc: "Review freshman application steps and admissions updates.",
     url: "https://ateneo.admissions.ph/",
-  },
-  {
-    name: "UP Diliman Mental Health Network",
-    category: "Mental health",
-    desc: "Browse campus counseling and psychosocial support services for the UP Diliman community.",
-    url: "https://mentalhealth.upd.edu.ph/about-us",
-  },
-  {
-    name: "UP Diliman Office of Counseling and Guidance",
-    category: "Mental health",
-    desc: "Learn how eligible students can request counseling and guidance.",
-    url: "https://mentalhealth.upd.edu.ph/our-units/ocg",
   },
   {
     name: "UP College of Education student support",

@@ -1,3 +1,5 @@
+import PasswordStrength from "../components/PasswordStrength";
+import { acceptsPassword } from "../lib/password";
 import {
   EmailAuthProvider,
   reauthenticateWithCredential,
@@ -234,6 +236,7 @@ export function Profile() {
   );
 }
 function PasswordSettings() {
+  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const user = firebaseAuth?.currentUser;
@@ -250,6 +253,10 @@ function PasswordSettings() {
           const values = new FormData(form);
           const current = String(values.get("current"));
           const next = String(values.get("next"));
+          if (!acceptsPassword(next)) {
+            setStatus("Meet all five password requirements.");
+            return;
+          }
           if (next !== values.get("confirm")) {
             setStatus("New passwords don't match.");
             return;
@@ -264,6 +271,7 @@ function PasswordSettings() {
             );
             await updatePassword(account, next);
             form.reset();
+            setPassword("");
             setStatus("Your password was changed.");
           } catch {
             setStatus(
@@ -285,18 +293,22 @@ function PasswordSettings() {
         <Field label="New password">
           <input
             name="next"
+            value={password}
+            onChange={(event) => setPassword(event.currentTarget.value)}
+            aria-describedby="new-password-rules"
             type="password"
             autoComplete="new-password"
-            minLength={8}
+            minLength={12}
             required
           />
         </Field>
+        <PasswordStrength id="new-password-rules" value={password} />
         <Field label="Confirm new password">
           <input
             name="confirm"
             type="password"
             autoComplete="new-password"
-            minLength={8}
+            minLength={12}
             required
           />
         </Field>

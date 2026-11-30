@@ -1,3 +1,4 @@
+import { acceptsPassword } from "../src/lib/password.ts";
 import { makeRecallQuiz } from "../src/services/lesson.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -168,4 +169,18 @@ test("offline practice quizzes use answers from the supplied study material", ()
     assert.equal(new Set(question.options).size, question.options.length);
   }
   assert.deepEqual(makeRecallQuiz(["Too short."]), []);
+});
+
+test("registration passwords require length, uppercase, lowercase, a number, and a symbol", () => {
+  assert.equal(acceptsPassword("Lavender!2026"), true);
+  for (const weak of [
+    "Study!1",
+    "lavender!2026",
+    "LAVENDER!2026",
+    "Lavender!!!!",
+    "Lavender2026",
+    "Lavender 2026",
+  ]) {
+    assert.equal(acceptsPassword(weak), false, weak);
+  }
 });

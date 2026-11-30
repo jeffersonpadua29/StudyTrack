@@ -77,3 +77,9 @@ For static hosting, build with the public Vite environment variables set, serve 
 - The tutor explains lessons, summarizes notes, and generates practice quizzes in English or Filipino. It accepts pasted text, saved notes, and text extracted from PDF, TXT, or Markdown. Files are read locally. Only the text the student submits is sent to the tutor. PDFs must contain selectable text. Limits are 10 MB, 60 PDF pages, 30,000 characters per request, and 15 AI requests per account per UTC day.
 - Suggested study sessions fit around existing sessions, account study limits, preferred start time, and deadlines. Students can preview and save sessions to the existing planner, where they can edit or delete them.
 - Quiz progress reports scores by topic and marks topics below 70% after two attempts. Resource links lead to official providers, and students can search by category or keyword. Well-being check-ins suggest support options without saving responses. Companion name and character preferences are saved.
+
+## Account passwords and Pip music search
+
+Set the Firebase Authentication password policy to **Require**, with a minimum of 12 characters and uppercase, lowercase, numeric, and non-alphanumeric requirements. Firebase then enforces the same rules for password resets and API clients.
+
+For in-app song results, enable YouTube Data API v3 and set its server key as `YOUTUBE_API_KEY` in Supabase Edge Function secrets, then deploy `study-music`. Pip can open YouTube search and play supported YouTube links before that service is configured.

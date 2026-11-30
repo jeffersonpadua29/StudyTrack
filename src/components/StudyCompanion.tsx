@@ -1,14 +1,19 @@
-import { Cat, Dog, Music2, Timer, X } from "lucide-react";
+import { Cat, Dog, Headphones, Music2, Send, Timer, X } from "lucide-react";
 import { dateKey, displayDate } from "../lib/dates";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useApp } from "../state/AppContext";
 
-const spotifyLink =
-  /https:\/\/open\.spotify\.com\/(track|playlist|album)\/([a-zA-Z0-9]{22})(?=[?\s#]|$)/;
+import { invokeAccountFunction } from "../services/cloud";
+
+type Track = { id: string; title: string };
+type Message = { text: string; from: "student" | "pip" };
+
+const videoLink =
+  /https:\/\/(?:www\.|music\.)?(?:youtube\.com\/(?:watch\?[^\s]*?v=|shorts\/)|youtu\.be\/)([\w-]{11})(?![\w-])/i;
 
 export default function StudyCompanion() {
-  const { data } = useApp();
+  const { data, online } = useApp();
   const { name, character } = data.companion ?? {
     name: "Pip",
     character: "owl",
@@ -16,8 +21,20 @@ export default function StudyCompanion() {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [roam, setRoam] = useState(true);
-  const [reply, setReply] = useState("");
-  const [music, setMusic] = useState("");
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [music, setMusic] = useState<Track>();
+  const [tracks, setTracks] = useState<Track[]>([]);
+  const [query, setQuery] = useState("");
+  const [searching, setSearching] = useState(false);
+  const chatLog = useRef<HTMLDivElement>(null);
+  const listening = Boolean(music);
+  function setReply(text: string) {
+    setMessages((previous) => [...previous.slice(-39), { text, from: "pip" }]);
+  }
+  useEffect(() => {
+    if (open && chatLog.current)
+      chatLog.current.scrollTop = chatLog.current.scrollHeight;
+  }, [messages, open]);
   const [ambient, setAmbient] = useState(false);
   const [bubble, setBubble] = useState("");
   const [reminders, setReminders] = useState(true);
@@ -80,7 +97,7 @@ export default function StudyCompanion() {
 
   function playFocus() {
     if (!player.current) return;
-    setMusic("");
+    setMusic(undefined);
     void player.current
       .play()
       .catch(() =>
@@ -101,41 +118,85 @@ export default function StudyCompanion() {
     return () => window.clearInterval(interval);
   }, [open, roam]);
 
-  function talk(event: FormEvent<HTMLFormElement>) {
+  async function talk(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const message = String(new FormData(form).get("message")).trim();
-    if (!message) return;
-    const link = message.match(spotifyLink);
-    if (/stop|pause/i.test(message) && /music|sound|spotify/i.test(message)) {
+    if (!message || searching) return;
+    form.reset();
+    setMessages((previous) => [
+      ...previous.slice(-39),
+      { text: message, from: "student" },
+    ]);
+    const link = message.match(videoLink);
+    const song = message
+      .match(/^(?:please\s+)?(?:play|tugtog)\s+(.+)/i)?.[1]
+      ?.trim();
+    if (/^(stop|pause)(?:\s+(?:music|sounds?|playback))?$/i.test(message)) {
       player.current?.pause();
-      setMusic("");
-      setReply("Music paused.");
+      setMusic(undefined);
+      setReply("Music stopped.");
     } else if (link) {
       player.current?.pause();
-      setMusic(`${link[1]}/${link[2]}`);
-      setReply(
-        "I loaded your Spotify link. Press play on the player when you’re ready.",
-      );
-    } else if (/music|spotify|\bplay\b|tugtog/i.test(message)) {
-      setReply(
-        "Playing the built-in focus sounds. You can also paste a Spotify link.",
-      );
+      setMusic({ id: link[1], title: "YouTube video" });
+      setReply("I opened the video player. Press play when you're ready.");
+    } else if (
+      song &&
+      !/^(?:some\s+)?(?:music|focus (?:sounds?|music))$/i.test(song)
+    ) {
+      const requested = song.slice(0, 150);
+      setTracks([]);
+      setQuery(requested);
+      if (!online) {
+        setReply(
+          "I found a way to search YouTube for that song. Choose a result there.",
+        );
+        return;
+      }
+      setSearching(true);
+      try {
+        const result = await invokeAccountFunction<{ tracks: Track[] }>(
+          "study-music",
+          { query: requested },
+        );
+        const valid = result.tracks.filter((track) =>
+          /^[\w-]{11}$/.test(track.id),
+        );
+        setTracks(valid);
+        setReply(
+          valid.length
+            ? "Pick the version you want to hear."
+            : "Try the YouTube search below for more results.",
+        );
+      } catch {
+        setReply("I can open a YouTube search for that song below.");
+      } finally {
+        setSearching(false);
+      }
+    } else if (
+      /^(?:(?:please\s+)?play\s+)?(?:some\s+)?(?:music|focus (?:music|sounds?))$/i.test(
+        message,
+      )
+    ) {
       playFocus();
+      setReply("I put on our focus sounds.");
     } else if (/deadline|due|task|remind/i.test(message)) {
       setReply(taskReminder);
     } else if (/schedule|session|calendar/i.test(message)) {
       setReply(scheduleReminder);
     } else if (/focus|timer|pomodoro|study|aral/i.test(message)) {
       setReply(
-        "Pick one task and start with a short study session. I can take you to the focus timer.",
+        "Pick one task and start with a short study session. The focus timer is ready when you are.",
       );
+    } else if (/^(hi|hello|hey)\b/i.test(message)) {
+      setReply("Hey! What are we working on today?");
+    } else if (/thank/i.test(message)) {
+      setReply("Anytime. I'm right here if you need me.");
     } else {
       setReply(
-        "Try asking what is due, when your next session is, or for music.",
+        "Tell me what you want to listen to, or ask about a task or study session.",
       );
     }
-    form.reset();
   }
 
   return (
@@ -144,6 +205,7 @@ export default function StudyCompanion() {
         type="button"
         className={roam ? "btn companion-pet roaming" : "btn companion-pet"}
         style={{ translate: `${position.x}px ${position.y}px` }}
+        data-listening={ambient || listening}
         aria-expanded={open}
         aria-label={`Talk to ${name}`}
         onPointerDown={(event) => {
@@ -205,6 +267,11 @@ export default function StudyCompanion() {
         ) : (
           <Dog aria-hidden="true" size={30} />
         )}
+        {(ambient || listening) && (
+          <span className="companion-headphones" aria-hidden="true">
+            <Headphones size={16} />
+          </span>
+        )}
       </button>
       <audio
         ref={player}
@@ -228,93 +295,167 @@ export default function StudyCompanion() {
         </div>
       )}
       {(open || music) && (
-        <div className="companion-chat panel" hidden={!open}>
-          <div className="companion-heading">
-            <strong>{name}</strong>
+        <section
+          className="companion-chat panel"
+          hidden={!open}
+          aria-label={`Chat with ${name}`}
+        >
+          <header className="companion-heading">
+            <span className="companion-avatar">
+              <Headphones size={18} aria-hidden="true" />
+            </span>
+            <div>
+              <strong>{name}</strong>
+              <small>
+                {ambient
+                  ? "Listening with you"
+                  : music
+                    ? "Music player ready"
+                    : "Study companion"}
+              </small>
+            </div>
             <button
               type="button"
-              className="btn"
-              onClick={() => {
-                setOpen(false);
-              }}
+              className="icon-btn"
+              aria-label="Close chat"
+              onClick={() => setOpen(false)}
             >
-              Close
+              <X size={19} />
             </button>
+          </header>
+          <div
+            className="companion-log"
+            ref={chatLog}
+            role="log"
+            aria-label="Conversation"
+          >
+            <p className="companion-message">
+              Hey! Ask what is due, or say play followed by a song and artist.
+            </p>
+            {messages.map(({ text, from }, index) => (
+              <p className="companion-message" key={index} data-from={from}>
+                <span className="sr-only">
+                  {from === "student" ? "You: " : `${name}: `}
+                </span>
+                {text}
+              </p>
+            ))}
+            {searching && (
+              <p className="companion-message">Looking for your song...</p>
+            )}
           </div>
-          <p role="status">
-            {reply || "Want a study tip or some music while you work?"}
-          </p>
-          <div className="row wrap">
+          {query && (
+            <div className="companion-tracks">
+              {tracks.map((track) => (
+                <button
+                  type="button"
+                  className="btn small"
+                  key={track.id}
+                  onClick={() => {
+                    player.current?.pause();
+                    setMusic(track);
+                    setReply(
+                      "I opened the video player. Press play when you're ready.",
+                    );
+                  }}
+                >
+                  {track.title}
+                </button>
+              ))}
+              <a
+                className="text-link"
+                href={`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Find on YouTube
+              </a>
+            </div>
+          )}
+          {music && (
+            <div className="companion-player">
+              <iframe
+                title={music.title}
+                src={`https://www.youtube-nocookie.com/embed/${music.id}`}
+                allow="encrypted-media; picture-in-picture; fullscreen"
+                allowFullScreen
+              />
+              <a
+                className="text-link"
+                href={`https://www.youtube.com/watch?v=${music.id}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Watch on YouTube
+              </a>
+            </div>
+          )}
+          <div className="companion-quick">
             <button
               className="btn small"
               type="button"
-              onClick={() => {
-                if (ambient) player.current?.pause();
-                else {
-                  setReply("Playing focus sounds.");
-                  playFocus();
-                }
-              }}
+              onClick={() => (ambient ? player.current?.pause() : playFocus())}
             >
-              <Music2 size={16} />{" "}
-              {ambient ? "Pause sounds" : "Play focus sounds"}
+              <Music2 size={15} />
+              {ambient ? "Pause sounds" : "Focus sounds"}
             </button>
             <Link
               className="btn small"
               to="/support?tool=focus"
               onClick={() => setOpen(false)}
             >
-              <Timer size={16} /> Focus timer
+              <Timer size={15} /> Focus timer
             </Link>
           </div>
-          <form className="form" onSubmit={talk}>
-            <label htmlFor="companion-message">Message</label>
+          <form className="companion-composer" onSubmit={talk}>
             <input
               id="companion-message"
+              aria-label={`Message ${name}`}
               name="message"
-              placeholder="Try next session or play music"
+              placeholder={`Message ${name}...`}
               required
               maxLength={500}
             />
-            <button className="btn primary">Send</button>
+            <button
+              className="btn primary"
+              disabled={searching}
+              aria-label="Send message"
+            >
+              <Send size={18} />
+            </button>
           </form>
-          {music && (
-            <iframe
-              title="Spotify player"
-              src={`https://open.spotify.com/embed/${music}`}
-              height="152"
-              allow="autoplay; encrypted-media; picture-in-picture"
-            />
-          )}
-          <Link
-            to="/support?tool=wellbeing#companion"
-            onClick={() => setOpen(false)}
-          >
-            Customize companion
-          </Link>
-          <label>
-            <input
-              type="checkbox"
-              checked={reminders}
-              onChange={(event) => {
-                setReminders(event.currentTarget.checked);
-                setBubble("");
-              }}
-            />{" "}
-            Show study reminders
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={roam}
-              onChange={(event) => {
-                setRoam(event.currentTarget.checked);
-                setPosition({ x: 0, y: 0 });
-              }}
-            />{" "}
-            Let my companion roam
-          </label>
-        </div>
+          <details className="companion-options">
+            <summary>Companion preferences</summary>
+            <Link
+              to="/support?tool=wellbeing#companion"
+              onClick={() => setOpen(false)}
+            >
+              Customize companion
+            </Link>
+            <label>
+              <input
+                type="checkbox"
+                checked={reminders}
+                onChange={(event) => {
+                  setReminders(event.currentTarget.checked);
+                  setBubble("");
+                }}
+              />{" "}
+              Show study reminders
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={roam}
+                onChange={(event) => {
+                  setRoam(event.currentTarget.checked);
+                  setPosition({ x: 0, y: 0 });
+                }}
+              />{" "}
+              Let my companion roam
+            </label>
+          </details>
+        </section>
       )}
     </aside>
   );
