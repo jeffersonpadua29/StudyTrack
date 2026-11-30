@@ -415,16 +415,28 @@ export function OnlineClass({ id, tab }: { id: string; tab: string }) {
     setBusy(true);
     setError("");
     setEditorError("");
+    const changesRequirement =
+      action === "saveRequirement" || action === "deleteRequirement";
     try {
       await classAction(action, { classId: id, ...fields });
     } catch (failure) {
-      (action === "saveRequirement" ? setEditorError : setError)(
-        errorMessage(failure),
-      );
+      (changesRequirement ? setEditorError : setError)(errorMessage(failure));
       setBusy(false);
       return false;
     }
-    if (action === "saveRequirement") setEditor(undefined);
+    if (changesRequirement) setEditor(undefined);
+    if (action === "deleteRequirement" && "requirementId" in fields) {
+      setClassroom((previous) =>
+        previous && id === previous.id
+          ? {
+              ...previous,
+              requirements: previous.requirements.filter(
+                (item) => item.id !== fields.requirementId,
+              ),
+            }
+          : previous,
+      );
+    }
     toast(success);
     if (action === "archive") {
       navigate("/classes", { replace: true });
@@ -920,7 +932,29 @@ export function OnlineClass({ id, tab }: { id: string; tab: string }) {
               </p>
             )}
             <div className="modal-actions">
-              <button className="btn primary" disabled={busy}>
+              {draft && canManage && (
+                <button
+                  type="button"
+                  className="btn danger"
+                  disabled={busy || refreshing}
+                  onClick={() => {
+                    if (
+                      !window.confirm(
+                        `Delete "${draft.title}" for everyone in this class? Saved completion records for this task will also be removed.`,
+                      )
+                    )
+                      return;
+                    void change(
+                      "deleteRequirement",
+                      { requirementId: draft.id },
+                      "Class task deleted.",
+                    );
+                  }}
+                >
+                  Delete task
+                </button>
+              )}
+              <button className="btn primary" disabled={busy || refreshing}>
                 {busy ? "Saving…" : "Save requirement"}
               </button>
             </div>
