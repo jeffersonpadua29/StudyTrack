@@ -245,6 +245,54 @@ export default function Dashboard() {
         <AddTaskButton />
       </header>
 
+      <div className="overview-lead">
+        <section className="overview-focus" aria-labelledby="focus-heading">
+          <div>
+            <h2 id="focus-heading">Task progress</h2>
+            <p>
+              <strong>{completed.length}</strong> of {data.tasks.length} tasks
+              completed
+            </p>
+            <Link
+              to={overdue ? "/tasks?status=Overdue" : "/tasks"}
+              className="overview-focus-action"
+            >
+              {overdue
+                ? `Review ${overdue} overdue ${overdue === 1 ? "task" : "tasks"}`
+                : "Open my tasks"}{" "}
+              <ArrowUpRight size={16} aria-hidden="true" />
+            </Link>
+          </div>
+          <div className="overview-meter">
+            <span className="overview-meter-number">
+              {percent}
+              <small>%</small>
+            </span>
+            <progress
+              aria-label="Overall task completion"
+              max={100}
+              value={percent}
+            >
+              {percent}%
+            </progress>
+          </div>
+        </section>
+        <nav className="overview-shortcuts" aria-label="Study shortcuts">
+          {shortcuts.map(({ to, title, description, icon, tone }) => (
+            <Link to={to} key={to} className="overview-shortcut">
+              <span className={`overview-icon ${tone}`}>
+                <Icon icon={icon} size={20} />
+              </span>
+              <span>
+                <strong>{title}</strong>
+                <small>{description}</small>
+              </span>
+              <ArrowUpRight size={17} aria-hidden="true" />
+            </Link>
+          ))}
+        </nav>
+      </div>
+
       <nav className="overview-stats" aria-label="Productivity insights">
         {stats.map(({ icon, label, value, to }) => (
           <Link to={to} className="panel overview-stat" key={label}>
@@ -474,53 +522,6 @@ export default function Dashboard() {
             />
           )}
         </section>
-      </div>
-      <div className="overview-lead">
-        <section className="overview-focus" aria-labelledby="focus-heading">
-          <div>
-            <h2 id="focus-heading">Task progress</h2>
-            <p>
-              <strong>{completed.length}</strong> of {data.tasks.length} tasks
-              completed
-            </p>
-            <Link
-              to={overdue ? "/tasks?status=Overdue" : "/tasks"}
-              className="overview-focus-action"
-            >
-              {overdue
-                ? `Review ${overdue} overdue ${overdue === 1 ? "task" : "tasks"}`
-                : "Open my tasks"}{" "}
-              <ArrowUpRight size={16} aria-hidden="true" />
-            </Link>
-          </div>
-          <div className="overview-meter">
-            <span className="overview-meter-number">
-              {percent}
-              <small>%</small>
-            </span>
-            <progress
-              aria-label="Overall task completion"
-              max={100}
-              value={percent}
-            >
-              {percent}%
-            </progress>
-          </div>
-        </section>
-        <nav className="overview-shortcuts" aria-label="Study shortcuts">
-          {shortcuts.map(({ to, title, description, icon, tone }) => (
-            <Link to={to} key={to} className="overview-shortcut">
-              <span className={`overview-icon ${tone}`}>
-                <Icon icon={icon} size={20} />
-              </span>
-              <span>
-                <strong>{title}</strong>
-                <small>{description}</small>
-              </span>
-              <ArrowUpRight size={17} aria-hidden="true" />
-            </Link>
-          ))}
-        </nav>
       </div>
     </div>
   );
