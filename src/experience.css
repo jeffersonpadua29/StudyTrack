@@ -959,3 +959,174 @@ progress::-webkit-progress-value {
   color: var(--st-ink);
   background: var(--st-action);
 }
+
+.verification-page {
+  min-height: 100dvh;
+  padding: 1.25rem;
+}
+.verification-card {
+  display: grid;
+  gap: 1.25rem;
+  width: min(100%, 27rem);
+  padding: clamp(1.2rem, 5vw, 2rem);
+  background: var(--st-surface);
+  border: 1px solid var(--st-divider);
+  border-radius: var(--st-radius-dialog);
+  box-shadow: var(--study-shadow);
+}
+.verification-card > .studytrack-logo {
+  justify-self: center;
+}
+.verification-card header {
+  text-align: center;
+}
+.verification-card h1 {
+  font-size: clamp(1.65rem, 5vw, 2rem);
+  letter-spacing: -0.035em;
+}
+.verification-card header p {
+  margin-top: 0.5rem;
+  color: var(--st-muted);
+  overflow-wrap: anywhere;
+}
+.verification-form {
+  display: grid;
+  gap: 0.6rem;
+}
+.verification-form input {
+  width: 100%;
+  min-width: 0;
+}
+.verification-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 0.8rem;
+}
+.verification-actions button {
+  min-height: 44px;
+}
+.verification-status {
+  color: var(--st-muted);
+}
+
+.locked-account-email {
+  position: relative;
+  display: block;
+}
+.locked-account-email input {
+  width: 100%;
+  padding-inline-end: 2.6rem;
+  background: var(--st-background);
+}
+.locked-account-email svg {
+  position: absolute;
+  inset-inline-end: .8rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--st-muted);
+  pointer-events: none;
+}
+
+/* Academic milestones and interaction details */
+.academic-achievements {
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+}
+.academic-achievements > header {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  margin-bottom: 1rem;
+}
+.academic-achievements h2 {
+  font-size: var(--st-type-section);
+}
+.academic-achievements ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: .7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.academic-achievements li {
+  --medal: var(--st-accent);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: .65rem;
+  min-width: 0;
+  padding: .8rem;
+  border-radius: var(--st-radius-control);
+  border: 1px solid var(--st-divider);
+  background: var(--st-background);
+}
+.academic-achievements li[data-tone="mint"] { --medal: var(--st-success); }
+.academic-achievements li[data-tone="blue"] { --medal: #3c639c; }
+.academic-achievements li[data-tone="orange"] { --medal: #a04c14; }
+:root[data-theme="dark"] .academic-achievements li[data-tone="blue"] { --medal: #a6c8ff; }
+:root[data-theme="dark"] .academic-achievements li[data-tone="orange"] { --medal: #ffc18f; }
+.achievement-medallion {
+  display: grid;
+  place-items: center;
+  width: 2.65rem;
+  aspect-ratio: 1;
+  color: var(--medal);
+  background: color-mix(in srgb, var(--medal) 13%, var(--st-surface));
+  border: 2px solid color-mix(in srgb, var(--medal) 34%, var(--st-surface));
+  border-radius: 50%;
+}
+.academic-achievements [data-earned="true"] .achievement-medallion {
+  border-color: var(--medal);
+  animation: medal-reveal 500ms var(--study-ease) both;
+}
+.achievement-content h3 { font-size: .92rem; }
+.achievement-content p { color: var(--st-muted); font-size: .78rem; margin: .2rem 0 .45rem; }
+.achievement-progress {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  color: var(--medal);
+  font-size: .74rem;
+  font-weight: 650;
+}
+.achievement-progress progress {
+  flex: 1;
+  min-width: 0;
+  height: .35rem;
+  accent-color: var(--medal);
+}
+.achievement-progress progress::-webkit-progress-value { background: var(--medal); }
+.achievement-progress progress::-moz-progress-bar { background: var(--medal); }
+@keyframes medal-reveal {
+  from { scale: .84; opacity: .55; }
+  65% { scale: 1.06; }
+}
+@keyframes progress-reveal {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0); }
+}
+:is(.overview-meter, .class-directory-progress, .achievement-progress) progress::-webkit-progress-value {
+  animation: progress-reveal 760ms var(--study-ease) both;
+}
+:is(.overview-meter, .class-directory-progress, .achievement-progress) progress::-moz-progress-bar {
+  animation: progress-reveal 760ms var(--study-ease) both;
+}
+.app-shell .sidebar .nav-item.active {
+  border-inline-start-color: #ffab70;
+}
+.app-shell .sidebar .nav-item > svg {
+  transition: translate var(--study-hover) var(--study-ease), color var(--study-hover);
+}
+.app-shell .sidebar .nav-item:focus-visible > svg,
+.app-shell .sidebar .nav-item.active > svg {
+  color: #ffab70;
+}
+@media (hover: hover) {
+  .app-shell .sidebar .nav-item:hover > svg { translate: 2px 0; color: #ffab70; }
+  .btn.primary:not(:disabled):not(:active):hover { scale: 1.015; }
+}
+@keyframes dropdown-reveal {
+  from { opacity: 0; translate: 0 -5px; }
+}
+.app-shell .dropdown { animation-name: dropdown-reveal; }

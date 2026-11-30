@@ -9,7 +9,14 @@ import { firebaseAuth, hasPassword } from "../services/firebase";
 import { readTheme, setTheme, type ThemePreference } from "../lib/theme";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, Check, Upload, LogOut, ShieldCheck } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  ChevronDown,
+  Upload,
+  LogOut,
+  ShieldCheck,
+} from "lucide-react";
 import { useApp } from "../state/AppContext";
 import { Avatar, Field, Modal, PageHeading } from "../components/ui";
 import { createSeed } from "../data/seed";
@@ -243,8 +250,11 @@ function PasswordSettings() {
   if (!user?.email || !hasPassword(user)) return null;
   const account = user;
   return (
-    <section className="panel panel-padding appearance-panel">
-      <h2>Change password</h2>
+    <details className="panel password-settings">
+      <summary>
+        <span>Change password</span>
+        <ChevronDown size={19} aria-hidden="true" />
+      </summary>
       <form
         className="form"
         onSubmit={async (event) => {
@@ -312,12 +322,13 @@ function PasswordSettings() {
             required
           />
         </Field>
-        <button className="btn primary" disabled={busy}>
-          Change password
+        <button className="btn primary" disabled={busy} aria-busy={busy}>
+          {busy && <span className="auth-spinner" aria-hidden="true" />}
+          {busy ? "Changing password…" : "Change password"}
         </button>
         <p role="status">{status}</p>
       </form>
-    </section>
+    </details>
   );
 }
 
@@ -360,7 +371,33 @@ export function Settings() {
         description="Make this workspace work for you."
       />
       <div className="settings-layout">
-        {online && <PasswordSettings />}
+        <section className="panel settings-panel panel-padding">
+          <h2>{online ? "Online account" : "Demo account"}</h2>
+          <p className="helper">
+            {online
+              ? "Your workspace is saved to your account and available across devices."
+              : "This demo saves changes in this browser."}
+          </p>
+          <div className="row wrap">
+            <Link className="btn" to="/profile">
+              Edit profile
+            </Link>
+            <button
+              className="btn"
+              onClick={async () => {
+                if (await signOut()) navigate("/login");
+              }}
+            >
+              <LogOut size={16} />
+              {online ? "Sign out" : "Leave demo"}
+            </button>
+            {!online && (
+              <button className="btn danger" onClick={() => setReset(true)}>
+                Reset demo data
+              </button>
+            )}
+          </div>
+        </section>
         <section className="panel panel-padding appearance-panel">
           <h2>Appearance</h2>
           <Field label="Color theme">
@@ -438,33 +475,7 @@ export function Settings() {
             </select>
           </div>
         </section>
-        <section className="panel settings-panel space-top panel-padding">
-          <h2>{online ? "Online account" : "Demo account"}</h2>
-          <p className="helper">
-            {online
-              ? "Your workspace is saved to your account and available across devices."
-              : "This demo saves changes in this browser."}
-          </p>
-          <div className="row wrap">
-            <Link className="btn" to="/profile">
-              Edit profile
-            </Link>
-            <button
-              className="btn"
-              onClick={async () => {
-                if (await signOut()) navigate("/login");
-              }}
-            >
-              <LogOut size={16} />
-              {online ? "Sign out" : "Leave demo"}
-            </button>
-            {!online && (
-              <button className="btn danger" onClick={() => setReset(true)}>
-                Reset demo data
-              </button>
-            )}
-          </div>
-        </section>
+        {online && <PasswordSettings />}
       </div>
       {reset && (
         <Modal

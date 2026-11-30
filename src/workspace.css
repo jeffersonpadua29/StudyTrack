@@ -1528,3 +1528,46 @@ textarea::placeholder {
 .pet-art[data-character="owl"] .pet-face i {
   outline: 2px solid var(--st-divider);
 }
+
+.settings-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--st-space-4);
+}
+.settings-layout > .settings-panel {
+  max-width: none;
+}
+.password-settings summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--st-space-3);
+  padding: var(--st-space-4);
+  min-height: var(--st-touch-target);
+  border-radius: var(--st-radius-panel);
+  cursor: pointer;
+  list-style: none;
+  font-weight: 650;
+}
+.password-settings summary::-webkit-details-marker {
+  display: none;
+}
+.password-settings summary:hover {
+  background: var(--st-accent-surface);
+}
+.password-settings summary svg {
+  flex: none;
+}
+.password-settings[open] summary svg {
+  transform: rotate(180deg);
+}
+.password-settings > .form {
+  border-top: 1px solid var(--st-divider);
+  padding: var(--st-space-4);
+}
+.password-settings > .form > :is(.field, .password-strength) {
+  width: min(100%, 32rem);
+}
+.password-settings > .form > .btn {
+  justify-self: start;
+}

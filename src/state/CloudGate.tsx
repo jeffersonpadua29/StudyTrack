@@ -1,4 +1,5 @@
 import PasswordStrength from "../components/PasswordStrength";
+import { LockKeyhole } from "lucide-react";
 import { acceptsPassword } from "../lib/password";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
@@ -60,108 +61,148 @@ function VerifiedAccount({
   const [verified, setVerified] = useState(user.emailVerified);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  if (hasPassword(user) && !verified)
-    return (
-      <main className="auth-main min-h-dvh">
-        <section className="auth-form form">
-          <BrandLogo />
-          <h1>Verify your email</h1>
-          <p>Check {user.email} for a verification link, then return here.</p>
-          <div className="row wrap">
-            <button
-              className="btn primary"
-              disabled={busy}
-              onClick={() => void run(true)}
-            >
-              I verified my email
-            </button>
-            <button
-              className="btn"
-              disabled={busy}
-              onClick={() => void run(false)}
-            >
-              Resend verification email
-            </button>
-            <button
-              className="btn"
-              disabled={busy}
-              onClick={() =>
-                void signOutAccount().catch(() =>
-                  setMessage("Sign-out failed."),
-                )
-              }
-            >
-              Sign out
-            </button>
-          </div>
-          <form
-            className="form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const value = String(
-                new FormData(event.currentTarget).get("verification"),
-              ).trim();
-              void run(true, value);
-            }}
-          >
-            <Field label="Verification link or action code">
-              <input
-                name="verification"
-                required
-                maxLength={4096}
-                autoComplete="one-time-code"
-                disabled={busy}
-              />
-            </Field>
-            <button className="btn" disabled={busy}>
-              Verify email
-            </button>
-          </form>
-          <p role="status">{message}</p>
-        </section>
-      </main>
-    );
-  async function run(check: boolean, input?: string) {
+  const needsVerification = hasPassword(user) && !verified;
+
+  useEffect(() => {
+    if (!needsVerification || busy) return;
+    let active = true;
+    async function checkInboxVerification() {
+      try {
+        await reload(user);
+        if (!active || !user.emailVerified) return;
+        await user.getIdToken(true);
+        if (active) setVerified(true);
+      } catch {
+        // The code and resend controls remain available if this check fails.
+      }
+    }
+    window.addEventListener("focus", checkInboxVerification);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", checkInboxVerification);
+    };
+  }, [busy, needsVerification, user]);
+
+  async function run(input?: string) {
+    if (busy) return;
     setBusy(true);
     setMessage("");
     try {
-      if (check) {
-        if (input) {
-          const code = /^https?:/i.test(input)
-            ? new URL(input).searchParams.get("oobCode")
-            : input;
-          if (!code) {
-            setMessage(
-              "Paste the verification link from your email or its action code.",
-            );
-            return;
-          }
-          const action = await checkActionCode(firebaseAuth!, code);
-          if (
-            action.operation !== ActionCodeOperation.VERIFY_EMAIL ||
-            action.data.email?.toLowerCase() !== user.email?.toLowerCase()
-          ) {
-            setMessage("That verification code does not match this account.");
-            return;
-          }
-          await applyActionCode(firebaseAuth!, code);
-        }
-        await reload(user);
-        if (!user.emailVerified) {
-          setMessage("Email verification is still pending.");
-          return;
-        }
-        await user.getIdToken(true);
-        setVerified(true);
-      } else {
+      if (input === undefined) {
         await sendEmailVerification(user);
         setMessage("Verification email sent. Check your inbox or spam folder.");
+        return;
       }
+      const code = /^https?:/i.test(input)
+        ? new URL(input).searchParams.get("oobCode")
+        : input;
+      if (!code) {
+        setMessage(
+          "Enter a verification code or paste the link from your email.",
+        );
+        return;
+      }
+      await reload(user);
+      if (!user.emailVerified) {
+        const action = await checkActionCode(firebaseAuth!, code);
+        if (
+          action.operation !== ActionCodeOperation.VERIFY_EMAIL ||
+          action.data.email?.toLowerCase() !== user.email?.toLowerCase()
+        ) {
+          setMessage("That verification code does not match this account.");
+          return;
+        }
+        await applyActionCode(firebaseAuth!, code);
+        await reload(user);
+      }
+      await user.getIdToken(true);
+      setVerified(user.emailVerified);
+      if (!user.emailVerified)
+        setMessage("Email verification is still pending.");
     } catch (failure) {
       setMessage(authError(failure));
     } finally {
       setBusy(false);
     }
+  }
+
+  if (needsVerification) {
+    return (
+      <main className="auth-main verification-page">
+        <section
+          className="auth-form verification-card"
+          aria-labelledby="verification-heading"
+        >
+          <BrandLogo />
+          <header>
+            <h1 id="verification-heading">Verify your email</h1>
+            <p>
+              Open the email sent to <strong>{user.email}</strong> to verify
+              your account, or paste the link below.
+            </p>
+          </header>
+          <form
+            className="verification-form"
+            aria-busy={busy}
+            onSubmit={(event) => {
+              event.preventDefault();
+              const value = String(
+                new FormData(event.currentTarget).get("verification"),
+              ).trim();
+              if (value) void run(value);
+            }}
+          >
+            <Field
+              label="Verification code"
+              hint="Paste to verify, or type your code and press Enter."
+            >
+              <input
+                name="verification"
+                required
+                maxLength={4096}
+                autoComplete="one-time-code"
+                autoCapitalize="none"
+                spellCheck={false}
+                readOnly={busy}
+                enterKeyHint="go"
+                onPaste={(event) => {
+                  const value = event.clipboardData.getData("text").trim();
+                  if (!value || value.length > 4096) return;
+                  void run(value);
+                }}
+              />
+            </Field>
+            <div className="verification-actions">
+              <button
+                type="button"
+                className="text-link"
+                disabled={busy}
+                onClick={() => void run()}
+              >
+                Resend verification
+              </button>
+              <button
+                type="button"
+                className="text-link"
+                disabled={busy}
+                onClick={() =>
+                  void signOutAccount().catch(() =>
+                    setMessage("Sign-out failed."),
+                  )
+                }
+              >
+                Sign out
+              </button>
+            </div>
+            {(busy || message) && (
+              <p className="verification-status" role="status">
+                {message || "Please wait..."}
+              </p>
+            )}
+          </form>
+        </section>
+      </main>
+    );
   }
   return (
     <CloudWorkspace key={user.uid} user={user}>
@@ -539,6 +580,17 @@ function CloudWorkspace({
           <BrandLogo />
           <h1>Complete your student profile</h1>
           <p>These details appear in your StudyTrack profile settings.</p>
+          <Field label="Account email" hint="This is the email you signed in with.">
+            <span className="locked-account-email">
+              <input
+                type="email"
+                readOnly
+                autoComplete="email"
+                value={user.email ?? profile.email}
+              />
+              <LockKeyhole size={17} aria-hidden="true" />
+            </span>
+          </Field>
           <Field label="Full name">
             <input
               name="name"
@@ -547,9 +599,6 @@ function CloudWorkspace({
               maxLength={100}
               defaultValue={profile.name === "Student" ? "" : profile.name}
             />
-          </Field>
-          <Field label="Account email">
-            <input readOnly value={user.email ?? profile.email} />
           </Field>
           <Field label="School or university">
             <input

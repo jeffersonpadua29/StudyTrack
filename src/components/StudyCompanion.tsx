@@ -26,6 +26,7 @@ export default function StudyCompanion() {
   const [tracks, setTracks] = useState<Track[]>([]);
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
+  const [searchUnavailable, setSearchUnavailable] = useState(false);
   const chatLog = useRef<HTMLDivElement>(null);
   const listening = Boolean(music);
   function setReply(text: string) {
@@ -118,6 +119,53 @@ export default function StudyCompanion() {
     return () => window.clearInterval(interval);
   }, [open, roam]);
 
+  function openTrack(track: Track) {
+    player.current?.pause();
+    setMusic(track);
+    setReply("Your player is below. Press play to listen here.");
+  }
+
+  async function findSong(requested: string) {
+    setMusic(undefined);
+    player.current?.pause();
+    setTracks([]);
+    setQuery(requested);
+    setSearchUnavailable(false);
+    if (!online) {
+      setSearchUnavailable(true);
+      setReply("Paste the song's YouTube video link and I can play it here.");
+      return;
+    }
+    setSearching(true);
+    try {
+      const result = await invokeAccountFunction<{ tracks: Track[] }>(
+        "study-music",
+        { query: requested },
+      );
+      const valid = result.tracks.filter((track) =>
+        /^[\w-]{11}$/.test(track.id),
+      );
+      setTracks(valid);
+      if (valid.length) {
+        openTrack(valid[0]);
+        if (valid.length > 1)
+          setReply("Other versions are available below the player.");
+      } else {
+        setSearchUnavailable(true);
+        setReply(
+          "No playable version came back. Paste the YouTube video link to open it here.",
+        );
+      }
+    } catch {
+      setSearchUnavailable(true);
+      setReply(
+        "Song search is unavailable. Paste the YouTube video link to open it here.",
+      );
+    } finally {
+      setSearching(false);
+    }
+  }
+
   async function talk(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -137,42 +185,21 @@ export default function StudyCompanion() {
       setMusic(undefined);
       setReply("Music stopped.");
     } else if (link) {
-      player.current?.pause();
-      setMusic({ id: link[1], title: "YouTube video" });
-      setReply("I opened the video player. Press play when you're ready.");
+      setSearchUnavailable(false);
+      openTrack({ id: link[1], title: "YouTube video" });
+    } else if (
+      /\bplay\s+(?:it|that|the song)\b|\bplay\s+(?:it\s+)?her(?:e)?\b/i.test(
+        message,
+      )
+    ) {
+      if (music) setReply("Press play on the video below to listen here.");
+      else if (query) await findSong(query);
+      else setReply("Which song should I play? Tell me its title and artist.");
     } else if (
       song &&
       !/^(?:some\s+)?(?:music|focus (?:sounds?|music))$/i.test(song)
     ) {
-      const requested = song.slice(0, 150);
-      setTracks([]);
-      setQuery(requested);
-      if (!online) {
-        setReply(
-          "I found a way to search YouTube for that song. Choose a result there.",
-        );
-        return;
-      }
-      setSearching(true);
-      try {
-        const result = await invokeAccountFunction<{ tracks: Track[] }>(
-          "study-music",
-          { query: requested },
-        );
-        const valid = result.tracks.filter((track) =>
-          /^[\w-]{11}$/.test(track.id),
-        );
-        setTracks(valid);
-        setReply(
-          valid.length
-            ? "Pick the version you want to hear."
-            : "Try the YouTube search below for more results.",
-        );
-      } catch {
-        setReply("I can open a YouTube search for that song below.");
-      } finally {
-        setSearching(false);
-      }
+      await findSong(song.slice(0, 150));
     } else if (
       /^(?:(?:please\s+)?play\s+)?(?:some\s+)?(?:music|focus (?:music|sounds?))$/i.test(
         message,
@@ -344,34 +371,6 @@ export default function StudyCompanion() {
               <p className="companion-message">Looking for your song...</p>
             )}
           </div>
-          {query && (
-            <div className="companion-tracks">
-              {tracks.map((track) => (
-                <button
-                  type="button"
-                  className="btn small"
-                  key={track.id}
-                  onClick={() => {
-                    player.current?.pause();
-                    setMusic(track);
-                    setReply(
-                      "I opened the video player. Press play when you're ready.",
-                    );
-                  }}
-                >
-                  {track.title}
-                </button>
-              ))}
-              <a
-                className="text-link"
-                href={`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Find on YouTube
-              </a>
-            </div>
-          )}
           {music && (
             <div className="companion-player">
               <iframe
@@ -388,6 +387,32 @@ export default function StudyCompanion() {
               >
                 Watch on YouTube
               </a>
+            </div>
+          )}
+          {query && (tracks.length > 1 || searchUnavailable) && (
+            <div className="companion-tracks">
+              {tracks
+                .filter((track) => track.id !== music?.id)
+                .map((track) => (
+                  <button
+                    type="button"
+                    className="btn small"
+                    key={track.id}
+                    onClick={() => openTrack(track)}
+                  >
+                    {track.title}
+                  </button>
+                ))}
+              {searchUnavailable && (
+                <a
+                  className="text-link"
+                  href={`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Find a video link on YouTube
+                </a>
+              )}
             </div>
           )}
           <div className="companion-quick">
@@ -412,7 +437,11 @@ export default function StudyCompanion() {
               id="companion-message"
               aria-label={`Message ${name}`}
               name="message"
-              placeholder={`Message ${name}...`}
+              placeholder={
+                searchUnavailable
+                  ? "Paste a YouTube video link..."
+                  : `Message ${name}...`
+              }
               required
               maxLength={500}
             />

@@ -18,6 +18,10 @@ import {
   Megaphone,
   NotebookPen,
   Sparkles,
+  BookOpenCheck,
+  Flame,
+  Trophy,
+  UsersRound,
 } from "lucide-react";
 import ClassCard from "../components/ClassCard";
 import { useApp } from "../state/AppContext";
@@ -220,6 +224,40 @@ export default function Dashboard() {
     };
   });
   const chartMax = Math.max(1, ...week.map(({ count }) => count));
+  const achievements = [
+    {
+      title: "Coursework finisher",
+      description: "Complete 10 personal tasks.",
+      icon: BookOpenCheck,
+      tone: "violet",
+      value: completed.filter((task) => !task.classId).length,
+      goal: 10,
+    },
+    {
+      title: "Study architect",
+      description: "Schedule 5 study sessions.",
+      icon: CalendarDays,
+      tone: "mint",
+      value: data.sessions.length,
+      goal: 5,
+    },
+    {
+      title: "Class contributor",
+      description: "Complete 5 class requirements.",
+      icon: UsersRound,
+      tone: "blue",
+      value: classCards.reduce((sum, item) => sum + item.completed, 0),
+      goal: 5,
+    },
+    {
+      title: "Weekly momentum",
+      description: "Finish tasks on 3 days in the last week.",
+      icon: Flame,
+      tone: "orange",
+      value: week.filter(({ count }) => count > 0).length,
+      goal: 3,
+    },
+  ];
 
   return (
     <div className="overview-workspace">
@@ -307,6 +345,43 @@ export default function Dashboard() {
           </Link>
         ))}
       </nav>
+
+      <section
+        className="panel academic-achievements"
+        aria-labelledby="achievements-heading"
+      >
+        <header>
+          <span className="overview-icon sand">
+            <Trophy size={20} aria-hidden="true" />
+          </span>
+          <h2 id="achievements-heading">Study achievements</h2>
+        </header>
+        <ul>
+          {achievements.map(
+            ({ title, description, icon, tone, value, goal }) => (
+              <li key={title} data-tone={tone} data-earned={value >= goal}>
+                <span className="achievement-medallion">
+                  <Icon icon={icon} size={23} />
+                </span>
+                <div className="achievement-content">
+                  <h3>{title}</h3>
+                  <p>{description}</p>
+                  <div className="achievement-progress">
+                    <progress
+                      aria-label={`${title} progress`}
+                      max={goal}
+                      value={Math.min(value, goal)}
+                    />
+                    <span>
+                      {value >= goal ? "Earned" : `${value} / ${goal}`}
+                    </span>
+                  </div>
+                </div>
+              </li>
+            ),
+          )}
+        </ul>
+      </section>
 
       <div className="overview-content">
         <section className="panel overview-panel dashboard-deadlines">
