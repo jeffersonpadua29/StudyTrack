@@ -932,6 +932,40 @@ textarea::placeholder {
   border-radius: var(--st-radius-panel);
   box-shadow: var(--st-elevation-flat);
 }
+
+.dashboard-study-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.dashboard-study-next-copy {
+  flex: 1 1 18rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-study-next h2 {
+  font-size: 1rem;
+  margin: 0 0 6px;
+}
+
+.dashboard-study-next p {
+  margin: 4px 0 0;
+}
+
+.dashboard-study-next-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.dashboard-study-next .btn {
+  min-height: 44px;
+}
 .overview-panel > .section-heading,
 .overview-classes > .section-heading {
   gap: 8px 12px;

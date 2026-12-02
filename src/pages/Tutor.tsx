@@ -15,6 +15,7 @@ import { selectNoteHighlights } from "../lib/noteHighlights";
 import {
   generateLesson,
   makeRecallQuiz,
+  retryMissedQuestions,
   MAX_LESSON_LENGTH,
   readLessonFile,
   type Lesson,
@@ -67,16 +68,28 @@ const tools = [
   { id: "quiz", label: "Practice quiz", icon: ClipboardCheck },
 ] as const;
 
-export default function Tutor() {
+export default function Tutor({ practice = "" }: { practice?: string }) {
   const { data, online, update } = useApp();
+  const practiceNote = practice
+    ? data.notes.find(
+        (note) =>
+          note.subject.trim().toLowerCase() === practice.toLowerCase() &&
+          note.body.trim(),
+      )
+    : undefined;
+  const practiceText = practiceNote?.body.trim() ?? "";
   const [language, setLanguage] = useState<"en" | "fil">("en");
-  const [mode, setMode] = useState<LessonMode>("explain");
-  const [text, setText] = useState("");
-  const [subject, setSubject] = useState("");
+  const [mode, setMode] = useState<LessonMode>(practice ? "quiz" : "explain");
+  const [text, setText] = useState(practiceText.slice(0, MAX_LESSON_LENGTH));
+  const [subject, setSubject] = useState(practice.slice(0, 60));
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [sourceName, setSourceName] = useState("");
+  const [notice, setNotice] = useState(
+    practiceText.length > MAX_LESSON_LENGTH
+      ? "Only the first 30,000 characters were added. You can edit the text below."
+      : "",
+  );
+  const [sourceName, setSourceName] = useState(practiceNote?.title ?? "");
   const [lesson, setLesson] = useState<
     Lesson & {
       subject: string;
@@ -86,6 +99,7 @@ export default function Tutor() {
       title: string;
       material: string;
       highlights?: string[];
+      retry?: boolean;
     }
   >();
   const [resultNotice, setResultNotice] = useState("");
@@ -236,7 +250,7 @@ export default function Tutor() {
     ).length;
     setScore(correct);
     setGradeError("");
-    if (lesson.origin !== "example" || !online) {
+    if (!lesson.retry && (lesson.origin !== "example" || !online)) {
       const result = {
         id: crypto.randomUUID(),
         subject: lesson.subject,
@@ -249,6 +263,12 @@ export default function Tutor() {
         quizResults: [...(prev.quizResults ?? []), result],
       }));
     }
+  }
+
+  function retryQuiz() {
+    if (!lesson || score === undefined) return;
+    const questions = retryMissedQuestions(lesson.questions, answers);
+    if (questions.length) showResult({ ...lesson, questions, retry: true });
   }
 
   const filipino = lesson?.language === "fil";
@@ -470,9 +490,13 @@ export default function Tutor() {
               {lesson?.origin === "highlights"
                 ? "Key excerpts"
                 : lesson?.questions.length
-                  ? filipino
-                    ? "Pagsasanay"
-                    : "Practice quiz"
+                  ? lesson.retry
+                    ? filipino
+                      ? "Balikan ang mga tanong na namali"
+                      : "Retry missed questions"
+                    : filipino
+                      ? "Pagsasanay"
+                      : "Practice quiz"
                   : filipino
                     ? "Gabay sa pag-aaral"
                     : "Study help"}
@@ -608,10 +632,23 @@ export default function Tutor() {
                     {filipino ? "Suriin ang mga sagot" : "Check answers"}
                   </button>
                 ) : (
-                  <strong className="tutor-result-notice" role="status">
-                    {filipino ? "Iskor" : "Score"} · {score}/
-                    {lesson.questions.length}
-                  </strong>
+                  <>
+                    <strong className="tutor-result-notice" role="status">
+                      {filipino ? "Iskor" : "Score"} · {score}/
+                      {lesson.questions.length}
+                    </strong>
+                    {score < lesson.questions.length && (
+                      <button
+                        className="btn primary w-fit"
+                        type="button"
+                        onClick={retryQuiz}
+                      >
+                        {filipino
+                          ? "Ulitin ang mga tanong na namali"
+                          : "Retry missed questions"}
+                      </button>
+                    )}
+                  </>
                 )}
               </form>
             )}

@@ -14,6 +14,7 @@ import { PageHeading } from "../components/ui";
 import { useApp } from "../state/AppContext";
 import { dateKey, displayDate, offsetDate } from "../lib/dates";
 import { suggestSessions } from "../lib/studyPlan";
+import { quizStats } from "../lib/studyRecommendation";
 import { sessionError } from "../lib/operations";
 import type { StudySession } from "../types";
 import Tutor from "./Tutor";
@@ -31,6 +32,7 @@ const characters = { owl: Bird, cat: Cat, dog: Dog };
 
 export default function StudentSupport() {
   const [params] = useSearchParams();
+  const practice = params.get("practice")?.trim() ?? "";
   const active =
     sections.find(({ id }) => id === params.get("tool"))?.id ?? "tutor";
   useEffect(() => {
@@ -70,7 +72,7 @@ export default function StudentSupport() {
           <Character aria-hidden="true" size={18} /> Customize {companion.name}
         </Link>
       </div>
-      {active === "tutor" && <Tutor />}
+      {active === "tutor" && <Tutor key={practice} practice={practice} />}
       {active === "plan" && <StudyPlan />}
       {active === "focus" && <FocusTimer />}
       {active === "resources" && <Resources />}
@@ -300,24 +302,7 @@ function StudyPlan() {
 function Progress() {
   const { data, update } = useApp();
   const attempts = data.quizResults ?? [];
-  const bySubject = new Map<
-    string,
-    { label: string; correct: number; total: number; attempts: number }
-  >();
-  for (const quiz of attempts) {
-    const key = quiz.subject.toLocaleLowerCase();
-    const stats = bySubject.get(key) ?? {
-      label: quiz.subject,
-      correct: 0,
-      total: 0,
-      attempts: 0,
-    };
-    stats.correct += quiz.correct;
-    stats.total += quiz.total;
-    stats.attempts++;
-    bySubject.set(key, stats);
-  }
-  const subjects = [...bySubject.entries()].sort(
+  const subjects = [...quizStats(attempts)].sort(
     ([, a], [, b]) => a.correct / a.total - b.correct / b.total,
   );
   return (

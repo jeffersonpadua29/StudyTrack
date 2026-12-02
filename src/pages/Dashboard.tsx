@@ -7,6 +7,8 @@ import {
 } from "../services/classes";
 import { useLiveUpdates } from "../lib/liveUpdates";
 import { useSharedWork } from "../state/useSharedWork";
+import { recommendStudy } from "../lib/studyRecommendation";
+import { sessionError } from "../lib/operations";
 import {
   ArrowUpRight,
   CalendarDays,
@@ -66,7 +68,8 @@ const shortcuts = [
 ];
 
 export default function Dashboard() {
-  const { data, online } = useApp();
+  const { data, online, update, toast } = useApp();
+  const [savedStudyId, setSavedStudyId] = useState("");
   const shared = useSharedWork(online);
   const [sharedClasses, setSharedClasses] =
     useState<ClassDirectory["classes"]>();
@@ -156,7 +159,7 @@ export default function Dashboard() {
   const ordered = pending
     .filter((task) => task.due)
     .sort((a, b) => a.due.localeCompare(b.due));
-  const nextExam = [
+  const exams = [
     ...ordered.filter((task) => task.type === "Examination"),
     ...shared
       .filter(
@@ -166,7 +169,46 @@ export default function Dashboard() {
       .map((task) => ({ ...task, subject: task.className })),
   ]
     .filter((task) => task.due >= today)
-    .sort((a, b) => a.due.localeCompare(b.due))[0];
+    .sort((a, b) => a.due.localeCompare(b.due));
+  const nextExam = exams[0];
+  const studyDeadlines = [
+    ...ordered,
+    ...shared
+      .filter((task) => task.status !== "Completed")
+      .map((task) => ({ ...task, subject: task.className })),
+  ]
+    .filter((task) => task.due >= today)
+    .sort((a, b) => a.due.localeCompare(b.due));
+  const recommendation = recommendStudy(now, data, exams, studyDeadlines);
+  const savedStudy = data.sessions.find(
+    (session) => session.id === savedStudyId,
+  );
+
+  function addRecommendedStudy() {
+    if (!recommendation) return;
+    const { session } = recommendation;
+    if (
+      `${session.date}T${session.time}` <=
+      `${dateKey()}T${new Date().toTimeString().slice(0, 5)}`
+    ) {
+      setSavedStudyId(session.id);
+      toast("That time has passed. Choose the updated suggestion.");
+      return;
+    }
+    update((previous) => {
+      const dailyHours = previous.sessions
+        .filter((item) => item.date === session.date)
+        .reduce((hours, item) => hours + item.hours, session.hours);
+      if (
+        dailyHours > previous.settings.dailyHours ||
+        previous.sessions.some((item) => item.id === session.id) ||
+        sessionError(previous.sessions, session)
+      )
+        return previous;
+      return { ...previous, sessions: [...previous.sessions, session] };
+    });
+    setSavedStudyId(session.id);
+  }
   const examDays = nextExam
     ? Math.round(
         (parseDate(nextExam.due).getTime() - parseDate(today).getTime()) /
@@ -346,6 +388,53 @@ export default function Dashboard() {
         ))}
       </nav>
 
+      <section
+        className="panel overview-panel dashboard-study-next"
+        aria-labelledby="study-next-heading"
+      >
+        <div className="dashboard-study-next-copy">
+          <h2 id="study-next-heading">What should I study next?</h2>
+          {savedStudy || recommendation ? (
+            <>
+              <strong>{(savedStudy ?? recommendation?.session)?.title}</strong>
+              <p role="status">
+                {savedStudy
+                  ? `Added to planner for ${displayDate(savedStudy.date)} at ${savedStudy.time}.`
+                  : recommendation?.reason}
+              </p>
+            </>
+          ) : (
+            <p>
+              No new session to suggest. Check your planner for booked sessions,
+              or take practice quizzes to identify topics to review.
+            </p>
+          )}
+        </div>
+        {savedStudy ? (
+          <Link
+            className="btn primary"
+            to={`/planner?session=${savedStudy.id}`}
+          >
+            View session
+          </Link>
+        ) : (
+          recommendation && (
+            <div className="dashboard-study-next-actions">
+              <span>
+                {displayDate(recommendation.session.date)} at{" "}
+                {recommendation.session.time} · 30 min
+              </span>
+              <button
+                className="btn primary"
+                type="button"
+                onClick={addRecommendedStudy}
+              >
+                Add to planner
+              </button>
+            </div>
+          )
+        )}
+      </section>
       <section
         className="panel academic-achievements"
         aria-labelledby="achievements-heading"

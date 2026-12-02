@@ -69,6 +69,31 @@ export async function readLessonFile(file: File) {
   }
 }
 
+export function retryMissedQuestions(
+  questions: QuizQuestion[],
+  answers: Record<number, number>,
+): QuizQuestion[] {
+  return questions
+    .filter((question, index) => answers[index] !== question.correct)
+    .map((question) => {
+      const order = question.options.map((_, index) => index);
+      for (let index = order.length - 1; index > 0; index--) {
+        const swap = Math.floor(Math.random() * (index + 1));
+        [order[index], order[swap]] = [order[swap], order[index]];
+      }
+      const original = question.correct;
+      if (order.length > 1 && order[original] === original) {
+        const next = (original + 1) % order.length;
+        [order[original], order[next]] = [order[next], order[original]];
+      }
+      return {
+        ...question,
+        options: order.map((index) => question.options[index]),
+        correct: order.indexOf(original),
+      };
+    });
+}
+
 export function makeRecallQuiz(lines: string[]): QuizQuestion[] {
   const entries = lines.flatMap((line) => {
     const word = line.match(/\p{L}{6,}/u)?.[0];

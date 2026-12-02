@@ -14,6 +14,7 @@ import { Field, Icon, Modal, PageHeading } from "../components/ui";
 import { dateKey, monday, parseDate } from "../lib/dates";
 import type { StudySession } from "../types";
 import { sessionError, saveSession } from "../lib/operations";
+import { practiceQuizLink } from "../lib/studyRecommendation";
 export default function Planner() {
   const { data, update, toast, online } = useApp();
   const [params, setParams] = useSearchParams();
@@ -48,6 +49,29 @@ export default function Planner() {
   const requested = shared.find(
     (item) => item.id === params.get("requirement"),
   );
+  const requestedSession = data.sessions.find(
+    (session) => session.id === params.get("session"),
+  );
+  useEffect(() => {
+    if (!requestedSession) return;
+    const offset = Math.floor(
+      Math.round(
+        (parseDate(requestedSession.date).getTime() -
+          parseDate(dateKey(monday())).getTime()) /
+          86_400_000,
+      ) / 7,
+    );
+    setWeek(offset);
+    setView("week");
+    open(requestedSession);
+    setParams(
+      (previous) => {
+        previous.delete("session");
+        return previous;
+      },
+      { replace: true },
+    );
+  }, [requestedSession, setParams]);
   useEffect(() => {
     if (!requested) return;
     open({
@@ -367,6 +391,11 @@ export default function Planner() {
               </div>
             )}
             <div className="modal-actions">
+              {current?.id && (
+                <Link className="btn" to={practiceQuizLink(current.subject)}>
+                  Practice quiz
+                </Link>
+              )}
               {current?.id && (
                 <button
                   type="button"

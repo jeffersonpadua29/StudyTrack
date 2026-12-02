@@ -1,5 +1,8 @@
 import { acceptsPassword } from "../src/lib/password.ts";
-import { makeRecallQuiz } from "../src/services/lesson.ts";
+import {
+  makeRecallQuiz,
+  retryMissedQuestions,
+} from "../src/services/lesson.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { saveTask, saveSession, sessionError } from "../src/lib/operations.ts";
@@ -7,7 +10,80 @@ import { createSeed } from "../src/data/seed.ts";
 import { dateKey, isOverdue, offsetDate } from "../src/lib/dates.ts";
 import { loadDemo, saveDemo } from "../src/services/demoRepository.ts";
 import { suggestSessions } from "../src/lib/studyPlan.ts";
+import { recommendStudy } from "../src/lib/studyRecommendation.ts";
 import { selectNoteHighlights } from "../src/lib/noteHighlights.ts";
+
+test("quiz retries keep only missed questions and preserve the correct answer after shuffling", () => {
+  const questions = [
+    {
+      question: "First",
+      options: ["A", "B", "C"],
+      correct: 0,
+      explanation: "First explanation",
+    },
+    {
+      question: "Second",
+      options: ["D", "E", "F"],
+      correct: 1,
+      explanation: "Second explanation",
+    },
+  ];
+  const retry = retryMissedQuestions(questions, { 0: 0, 1: 2 });
+  assert.equal(retry.length, 1);
+  assert.equal(retry[0].question, "Second");
+  assert.equal(retry[0].explanation, "Second explanation");
+  assert.equal(retry[0].options[retry[0].correct], "E");
+  assert.notEqual(retry[0].correct, questions[1].correct);
+  assert.deepEqual([...retry[0].options].sort(), questions[1].options);
+  assert.deepEqual(retryMissedQuestions(retry, { 0: retry[0].correct }), []);
+});
+
+test("study recommendations prioritize weak exam topics and skip booked review", () => {
+  const data = createSeed();
+  const now = new Date(2026, 11, 3, 15);
+  const exam = {
+    id: "exam",
+    title: "Final exam",
+    subject: "Biology",
+    due: "2026-12-04",
+  };
+  const reading = {
+    id: "reading",
+    title: "Reading",
+    subject: "English",
+    due: "2026-12-03",
+  };
+  data.sessions = [
+    {
+      id: "existing",
+      title: "Math",
+      subject: "Math",
+      date: "2026-12-03",
+      time: "16:00",
+      hours: 0.5,
+      taskId: "",
+    },
+  ];
+  data.settings.dailyHours = 2;
+  data.quizResults = ["Biology", " biology "].map((subject, index) => ({
+    id: String(index),
+    subject,
+    correct: 3,
+    total: 5,
+    date: "2026-12-02",
+  }));
+  const recommendation = recommendStudy(now, data, [exam], [reading, exam]);
+  assert.ok(recommendation);
+  assert.equal(recommendation.session.title, "Review Biology");
+  assert.equal(recommendation.session.time, "16:30");
+  assert.equal(recommendation.session.taskId, exam.id);
+  assert.match(recommendation.reason, /60% across 2 quizzes/);
+  data.sessions.push(recommendation.session);
+  assert.equal(
+    recommendStudy(now, data, [exam], [reading, exam])?.session.taskId,
+    reading.id,
+  );
+});
 
 test("on-device note highlights use the source text and remove duplicate lines", () => {
   const lines = [
