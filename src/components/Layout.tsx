@@ -17,6 +17,7 @@ import {
   Settings,
   UserRound,
   GripVertical,
+  Wallet,
   Menu,
   ChevronDown,
   ArrowUpRight,
@@ -35,6 +36,7 @@ const groups = [
       { to: "/tasks", label: "My Work", icon: CheckSquare },
       { to: "/planner", label: "Study planner", icon: CalendarDays },
       { to: "/notes", label: "My Notes", icon: NotebookPen },
+      { to: "/budget", label: "Student budget", icon: Wallet },
     ],
   },
   {
@@ -53,10 +55,15 @@ export default function Layout() {
   const { data, storageError, online, saving, retrySave, signOut } = useApp();
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const [dragOffset, setDragOffset] = useState<number>();
-  const sidebarDrag = useRef<{ pointerId: number; startX: number } | null>(
-    null,
-  );
+  const shell = useRef<HTMLDivElement>(null);
+  const sidebar = useRef<HTMLElement>(null);
+  const sidebarDrag = useRef<{
+    pointerId: number;
+    startX: number;
+    startWidth: number;
+    expandedWidth: number;
+    collapsedWidth: number;
+  } | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [inboxOpen, setInboxOpen] = useState(false);
   const navigate = useNavigate();
@@ -78,8 +85,21 @@ export default function Layout() {
     ? "Class workspace"
     : groups.flatMap((g) => g.items).find((i) => i.to === location.pathname)
         ?.label || (/profile/.test(location.pathname) ? "Profile" : "Settings");
+
+  function finishSidebarDrag(pointerId: number, distance?: number) {
+    if (sidebarDrag.current?.pointerId !== pointerId) return;
+    if (distance !== undefined && Math.abs(distance) >= 36)
+      setCollapsed(distance < 0);
+    sidebarDrag.current = null;
+    shell.current?.removeAttribute("data-sidebar-dragging");
+    shell.current?.style.removeProperty("--sidebar-live-width");
+  }
+
   return (
-    <div className={`app-shell ${collapsed ? "sidebar-collapsed" : ""}`}>
+    <div
+      ref={shell}
+      className={`app-shell ${collapsed ? "sidebar-collapsed" : ""}`}
+    >
       <a className="skip-link" href="#main">
         Skip to content
       </a>
@@ -90,7 +110,11 @@ export default function Layout() {
           onClick={() => setOpen(false)}
         />
       )}
-      <aside id="workspace-sidebar" className={`sidebar ${open ? "open" : ""}`}>
+      <aside
+        ref={sidebar}
+        id="workspace-sidebar"
+        className={`sidebar ${open ? "open" : ""}`}
+      >
         <div className="sidebar-heading">
           <Link
             to="/"
@@ -170,45 +194,58 @@ export default function Layout() {
             ? "Drag right to expand sidebar"
             : "Drag left to minimize sidebar"
         }
-        data-dragging={dragOffset !== undefined}
-        style={
-          dragOffset === undefined
-            ? undefined
-            : { translate: `${dragOffset}px 0` }
-        }
         onPointerDown={(event) => {
-          if (!event.isPrimary || event.button !== 0) return;
+          if (
+            !event.isPrimary ||
+            event.button !== 0 ||
+            !shell.current ||
+            !sidebar.current
+          )
+            return;
+          event.preventDefault();
+          event.currentTarget.focus();
+          const styles = getComputedStyle(shell.current);
+          const startWidth = sidebar.current.getBoundingClientRect().width;
           sidebarDrag.current = {
             pointerId: event.pointerId,
             startX: event.clientX,
+            startWidth,
+            expandedWidth: parseFloat(
+              styles.getPropertyValue("--sidebar-expanded-width"),
+            ),
+            collapsedWidth: parseFloat(
+              styles.getPropertyValue("--sidebar-collapsed-width"),
+            ),
           };
           event.currentTarget.setPointerCapture(event.pointerId);
-          setDragOffset(0);
+          shell.current.style.setProperty(
+            "--sidebar-live-width",
+            `${startWidth}px`,
+          );
+          shell.current.setAttribute("data-sidebar-dragging", "");
         }}
+        onDragStart={(event) => event.preventDefault()}
         onPointerMove={(event) => {
           const drag = sidebarDrag.current;
           if (drag?.pointerId !== event.pointerId) return;
-          const offset = event.clientX - drag.startX;
-          setDragOffset(
-            collapsed
-              ? Math.max(0, Math.min(96, offset))
-              : Math.min(0, Math.max(-96, offset)),
+          const width = Math.min(
+            drag.expandedWidth,
+            Math.max(
+              drag.collapsedWidth,
+              drag.startWidth + event.clientX - drag.startX,
+            ),
+          );
+          shell.current?.style.setProperty(
+            "--sidebar-live-width",
+            `${width}px`,
           );
         }}
         onPointerUp={(event) => {
           const drag = sidebarDrag.current;
           if (drag?.pointerId !== event.pointerId) return;
-          const distance = event.clientX - drag.startX;
-          if (distance <= -36) setCollapsed(true);
-          if (distance >= 36) setCollapsed(false);
-          sidebarDrag.current = null;
-          setDragOffset(undefined);
+          finishSidebarDrag(event.pointerId, event.clientX - drag.startX);
         }}
-        onLostPointerCapture={(event) => {
-          if (sidebarDrag.current?.pointerId !== event.pointerId) return;
-          sidebarDrag.current = null;
-          setDragOffset(undefined);
-        }}
+        onLostPointerCapture={(event) => finishSidebarDrag(event.pointerId)}
         onClick={(event) => {
           if (event.detail === 0) setCollapsed((previous) => !previous);
         }}

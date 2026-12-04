@@ -1,5 +1,5 @@
 const cachePrefix = "studytrack-offline-";
-const cacheName = cachePrefix + "v1";
+const cacheName = cachePrefix + "v2";
 const offlinePage = new URL("offline.html", self.registration.scope).href;
 
 self.addEventListener("install", (event) => {

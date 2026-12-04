@@ -62,7 +62,10 @@ export function Profile() {
         title="Your profile"
         description="A familiar face in your academic community."
       />
-      <section className="panel settings-panel">
+      <section
+        className="panel settings-panel profile-panel"
+        aria-label="Profile editor"
+      >
         <form
           className="form"
           onSubmit={async (e) => {
@@ -150,43 +153,45 @@ export function Profile() {
             <div>
               <h2>Profile picture</h2>
               <p className="helper">JPG, PNG, or WebP. Up to 5 MB.</p>
-              <label className="btn small upload-btn">
-                <Upload size={15} />
-                Upload photo
-                <input
-                  type="file"
-                  disabled={busy}
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = "";
-                    if (!file) return;
-                    if (
-                      file.size > AVATAR_LIMIT ||
-                      !["image/png", "image/jpeg", "image/webp"].includes(
-                        file.type,
-                      )
-                    ) {
-                      setError(
-                        "Choose a JPG, PNG, or WebP image of 5 MB or smaller.",
-                      );
-                      return;
-                    }
-                    setError("");
-                    setPhoto(file);
-                  }}
-                />
-              </label>
-              {avatar && (
-                <button
-                  className="btn small"
-                  type="button"
-                  disabled={busy}
-                  onClick={() => setPhoto(null)}
-                >
-                  Remove photo
-                </button>
-              )}
+              <div className="profile-photo-actions">
+                <label className="btn small upload-btn">
+                  <Upload size={15} />
+                  Upload photo
+                  <input
+                    type="file"
+                    disabled={busy}
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (!file) return;
+                      if (
+                        file.size > AVATAR_LIMIT ||
+                        !["image/png", "image/jpeg", "image/webp"].includes(
+                          file.type,
+                        )
+                      ) {
+                        setError(
+                          "Choose a JPG, PNG, or WebP image of 5 MB or smaller.",
+                        );
+                        return;
+                      }
+                      setError("");
+                      setPhoto(file);
+                    }}
+                  />
+                </label>
+                {avatar && (
+                  <button
+                    className="btn small"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setPhoto(null)}
+                  >
+                    Remove photo
+                  </button>
+                )}
+              </div>
             </div>
           </div>
           <div className="form-grid">
@@ -409,9 +414,9 @@ export function Settings() {
                 setTheme(value);
               }}
             >
-              <option value="system">Match device</option>
               <option value="light">Light</option>
               <option value="dark">Dark</option>
+              <option value="system">Match device</option>
             </select>
           </Field>
         </section>

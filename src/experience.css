@@ -259,10 +259,12 @@ progress::-webkit-progress-value {
 }
 @media (min-width: 761px) {
   .app-shell {
-    --sidebar-edge: 228px;
+    --sidebar-expanded-width: 228px;
+    --sidebar-collapsed-width: 68px;
+    --sidebar-edge: var(--sidebar-live-width, var(--sidebar-expanded-width));
   }
   .app-shell.sidebar-collapsed {
-    --sidebar-edge: 68px;
+    --sidebar-edge: var(--sidebar-live-width, var(--sidebar-collapsed-width));
   }
   .app-shell .sidebar {
     width: var(--sidebar-edge);
@@ -298,8 +300,15 @@ progress::-webkit-progress-value {
     user-select: none;
     transition: left 220ms var(--study-ease), background-color var(--study-hover);
   }
-  .sidebar-drag-handle:is(:hover, [data-dragging="true"]) {
+  .sidebar-drag-handle:hover,
+  .app-shell[data-sidebar-dragging] .sidebar-drag-handle {
     background: var(--coral);
+  }
+  .app-shell[data-sidebar-dragging] :is(.sidebar, .app-body, .sidebar-drag-handle) {
+    transition: none;
+  }
+  .app-shell[data-sidebar-dragging] .sidebar {
+    overflow-x: hidden;
   }
   .sidebar-drag-handle:focus-visible {
     outline: 2px solid var(--st-focus);
@@ -333,8 +342,8 @@ progress::-webkit-progress-value {
   }
 }
 @media (761px <= width <= 1250px) {
-  .app-shell:not(.sidebar-collapsed) {
-    --sidebar-edge: 205px;
+  .app-shell {
+    --sidebar-expanded-width: 205px;
   }
 }
 @media (max-width: 1020px) {
@@ -1072,7 +1081,7 @@ progress::-webkit-progress-value {
   border-top: 1px solid var(--st-divider);
 }
 .companion-chat-notice {
-  padding: 0 0.75rem;
+  margin-block: 0.55rem;
 }
 .companion-composer input {
   min-width: 0;
@@ -1083,6 +1092,9 @@ progress::-webkit-progress-value {
 }
 .companion-options summary {
   cursor: pointer;
+}
+.companion-options[open] .companion-focus-player {
+  padding: 0.65rem 0 0;
 }
 .companion-options :is(a, label) {
   display: block;

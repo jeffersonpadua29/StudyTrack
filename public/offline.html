@@ -4,21 +4,30 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>StudyTrack offline</title>
+    <script>
+      try {
+        const theme = localStorage.getItem("studytrack.appearance");
+        if (theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches)) {
+          document.documentElement.dataset.theme = "dark";
+        }
+      } catch {
+        // Use the default palette if storage is unavailable.
+      }
+    </script>
     <style>
       :root {
-        color-scheme: light dark;
-        --bg: #f8f4ef;
-        --text: #30251e;
-        --accent: #8a4509;
-        --on-accent: #fffdf9;
+        color-scheme: light;
+        --bg: #f5f2f0;
+        --surface: #fafaf9;
+        --text: #151617;
+        --outline: #151617;
       }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #302620;
-          --text: #faf0e6;
-          --accent: #ffbd7d;
-          --on-accent: #302620;
-        }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --bg: #2b2432;
+        --surface: #332b3b;
+        --text: #fafaf9;
+        --outline: #89798e;
       }
       body {
         margin: 0;
@@ -32,20 +41,27 @@
           sans-serif;
       }
       main {
-        width: min(32rem, calc(100% - 3rem));
+        box-sizing: border-box;
+        width: min(32rem, calc(100% - 2rem));
+        padding: clamp(1rem, 4vw, 2rem);
+        background: var(--surface);
+        border: 2px solid var(--outline);
+        border-radius: 16px;
+        box-shadow: 3px 3px 0 var(--outline);
       }
       button {
         min-height: 44px;
         padding-inline: 1rem;
-        border: 0;
-        border-radius: 0.5rem;
-        background: var(--accent);
-        color: var(--on-accent);
+        border: 2px solid #151617;
+        border-radius: 12px;
+        background: #ffbe98;
+        color: #151617;
+        box-shadow: 2px 2px 0 #151617;
         font: inherit;
         cursor: pointer;
       }
       button:focus-visible {
-        outline: 2px solid var(--accent);
+        outline: 2px solid var(--outline);
         outline-offset: 3px;
       }
     </style>

@@ -176,7 +176,7 @@ export default function Planner() {
                   month: "long",
                   day: "numeric",
                 })}
-                {" ? "}
+                {" to "}
                 {days[6].toLocaleDateString("en-US", {
                   month: "short",
                   day: "numeric",

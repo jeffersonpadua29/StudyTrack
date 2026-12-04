@@ -5,7 +5,7 @@ import {
   Search,
   Timer,
 } from "lucide-react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useEffect, useState, type FormEvent } from "react";
 import { PageHeading } from "../components/ui";
 import { useApp } from "../state/AppContext";
@@ -29,14 +29,16 @@ const sections = [
 
 export default function StudentSupport() {
   const [params] = useSearchParams();
+  const { hash } = useLocation();
   const practice = params.get("practice")?.trim() ?? "";
   const active =
     sections.find(({ id }) => id === params.get("tool"))?.id ?? "tutor";
+  const customizing = active === "wellbeing" && hash === "#companion";
   useEffect(() => {
-    if (active === "wellbeing" && window.location.hash === "#companion") {
+    if (customizing) {
       document.getElementById("companion")?.scrollIntoView({ block: "start" });
     }
-  }, [active]);
+  }, [customizing]);
   const { data } = useApp();
   const companion = data.companion ?? { name: "Pip", character: "owl" };
   return (
@@ -45,30 +47,29 @@ export default function StudentSupport() {
         title="Student support"
         description="Choose what you need for your next study session."
       />
-      <div className="support-toolbox">
-        <nav
-          aria-label="Student support tools"
-          className="student-nav support-tools"
-        >
-          {sections.map(({ id, label, icon: Icon }) => (
-            <Link
-              key={id}
-              to={`?tool=${id}`}
-              aria-current={active === id ? "page" : undefined}
-              className={`btn ${active === id ? "active" : "inactive"}`}
-            >
-              <Icon aria-hidden="true" size={17} /> {label}
-            </Link>
-          ))}
-        </nav>
+      <nav
+        aria-label="Student support tools"
+        className="student-nav support-tools"
+      >
+        {sections.map(({ id, label, icon: Icon }) => (
+          <Link
+            key={id}
+            to={`?tool=${id}`}
+            aria-current={active === id && !customizing ? "page" : undefined}
+            className="btn"
+          >
+            <Icon aria-hidden="true" size={17} /> {label}
+          </Link>
+        ))}
         <Link
           className="btn companion-customize"
           to="?tool=wellbeing#companion"
+          aria-current={customizing ? "location" : undefined}
         >
           <CompanionAvatar character={companion.character} size={22} />{" "}
           Customize {companion.name}
         </Link>
-      </div>
+      </nav>
       {active === "tutor" && <Tutor key={practice} practice={practice} />}
       {active === "plan" && <StudyPlan />}
       {active === "focus" && <FocusTimer />}

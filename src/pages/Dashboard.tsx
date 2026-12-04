@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 import ClassCard from "../components/ClassCard";
 import CompanionAvatar from "../components/CompanionAvatar";
-import StudentBudget from "../components/StudentBudget";
+import { BudgetSummary } from "../components/StudentBudget";
 import { useApp } from "../state/AppContext";
 import {
   AddTaskButton,
@@ -456,6 +456,8 @@ export default function Dashboard() {
         ))}
       </nav>
 
+      <BudgetSummary />
+
       <section
         className="panel overview-panel dashboard-study-next"
         aria-labelledby="study-next-heading"
@@ -704,7 +706,6 @@ export default function Dashboard() {
             />
           )}
         </section>
-        <StudentBudget />
       </div>
     </div>
   );

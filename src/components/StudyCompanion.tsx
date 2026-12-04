@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { useApp } from "../state/AppContext";
 import CompanionAvatar from "./CompanionAvatar";
 
-import { invokeAccountFunction } from "../services/cloud";
+import { AccountFunctionError, invokeAccountFunction } from "../services/cloud";
 import { generateCompanionReply, type CompanionTurn } from "../services/lesson";
 
 type Track = { id: string; title: string };
@@ -30,6 +30,8 @@ export default function StudyCompanion() {
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [roam, setRoam] = useState(true);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [aiSetupRequired, setAiSetupRequired] = useState(false);
   const [music, setMusic] = useState<Track>();
   const [tracks, setTracks] = useState<Track[]>([]);
   const [query, setQuery] = useState("");
@@ -38,15 +40,17 @@ export default function StudyCompanion() {
   const [audioError, setAudioError] = useState(false);
   const [searchUnavailable, setSearchUnavailable] = useState(false);
   const chatLog = useRef<HTMLDivElement>(null);
+  const composerInput = useRef<HTMLInputElement>(null);
   const chatHistory = useRef<CompanionTurn[]>([]);
   const listening = Boolean(music);
+  const conversationStarted = messages.length > 0;
   function setReply(text: string) {
     setMessages((previous) => [...previous.slice(-39), { text, from: "pip" }]);
   }
   useEffect(() => {
     if (open && chatLog.current)
       chatLog.current.scrollTop = chatLog.current.scrollHeight;
-  }, [messages, open, replying, searching]);
+  }, [messages, open, optionsOpen, replying, searching]);
   const [ambient, setAmbient] = useState(false);
   const [bubble, setBubble] = useState("");
   const [reminders, setReminders] = useState(true);
@@ -109,6 +113,7 @@ export default function StudyCompanion() {
 
   async function playFocus() {
     if (!player.current) return;
+    setOptionsOpen(true);
     try {
       await player.current.play();
       setReply("I put on our focus music.");
@@ -131,10 +136,12 @@ export default function StudyCompanion() {
   function openTrack(track: Track) {
     player.current?.pause();
     setMusic(track);
-    setReply("Your player is below. Press play to listen here.");
+    setOptionsOpen(true);
+    setReply("Press play under Music & preferences to listen here.");
   }
 
   async function findSong(requested: string) {
+    setOptionsOpen(true);
     setMusic(undefined);
     player.current?.pause();
     setTracks([]);
@@ -186,6 +193,7 @@ export default function StudyCompanion() {
 
   async function sendMessage(message: string) {
     if (searching || replying) return;
+    setOptionsOpen(false);
     setMessages((previous) => [
       ...previous.slice(-39),
       { text: message, from: "student" },
@@ -206,8 +214,10 @@ export default function StudyCompanion() {
         message,
       )
     ) {
-      if (music) setReply("Press play on the video below to listen here.");
-      else if (query) await findSong(query);
+      if (music) {
+        setOptionsOpen(true);
+        setReply("Press play under Music & preferences to listen here.");
+      } else if (query) await findSong(query);
       else setReply("Which song should I play? Tell me its title and artist.");
     } else if (
       !online &&
@@ -250,6 +260,7 @@ export default function StudyCompanion() {
           message,
           chatHistory.current,
         );
+        setAiSetupRequired(false);
         if (reply.songQuery) {
           setReplying(false);
           await findSong(reply.songQuery);
@@ -261,14 +272,22 @@ export default function StudyCompanion() {
           setReply(reply.answer);
         }
       } catch (error) {
+        const setupMissing =
+          error instanceof AccountFunctionError &&
+          (error.status === 404 ||
+            (error.status === 503 &&
+              /has not been configured/i.test(error.message)));
+        if (setupMissing) setAiSetupRequired(true);
         if (song) {
           setReplying(false);
           await findSong(song.slice(0, 150));
         } else {
           setReply(
-            error instanceof Error
-              ? error.message
-              : "Gemini couldn't reply. Try again.",
+            setupMissing
+              ? "Gemini study help isn’t set up yet. The StudyTrack administrator needs to add the Gemini API key in Supabase and deploy the study-tutor function."
+              : error instanceof Error
+                ? error.message
+                : "Gemini couldn't reply. Try again.",
           );
         }
       } finally {
@@ -361,7 +380,13 @@ export default function StudyCompanion() {
                   ? "Music player ready"
                   : "Study companion"}
             </small>
-            <small>Powered by Gemini AI</small>
+            {online && (
+              <small>
+                {aiSetupRequired
+                  ? "Gemini setup required"
+                  : "Powered by Gemini AI"}
+              </small>
+            )}
           </div>
           <button
             type="button"
@@ -378,10 +403,11 @@ export default function StudyCompanion() {
           role="log"
           aria-label="Conversation"
         >
-          <p className="companion-message">
-            Ask for a song, artist, or mood, like “acoustic OPM for studying.”
-            Say “play music” to hear our built-in focus track.
-          </p>
+          {!conversationStarted && (
+            <p className="companion-message">
+              Ask what’s due, request study help, or say “play music.”
+            </p>
+          )}
           {messages.map(({ text, from }, index) => (
             <p className="companion-message" key={index} data-from={from}>
               <span className="sr-only">
@@ -395,101 +421,28 @@ export default function StudyCompanion() {
           )}
           {replying && <p className="companion-message">{name} is replying…</p>}
         </div>
-        <div className="companion-focus-player">
-          <strong>Built-in focus music</strong>
-          <audio
-            ref={player}
-            aria-label="Built-in focus music"
-            src={`${import.meta.env?.BASE_URL ?? "/"}pip-focus.wav`}
-            controls
-            loop
-            preload="none"
-            onPlay={() => {
-              setMusic(undefined);
-              setAudioError(false);
-              setAmbient(true);
-            }}
-            onPause={() => setAmbient(false)}
-            onError={() => {
-              setAmbient(false);
-              setAudioError(true);
-            }}
-          />
-          {audioError && (
-            <small role="status">
-              Focus music couldn’t start. Try playing it again.
-            </small>
-          )}
-        </div>
-        {music && (
-          <div className="companion-player">
-            <strong>{music.title}</strong>
-            <iframe
-              title={music.title}
-              src={`https://www.youtube-nocookie.com/embed/${music.id}`}
-              allow="encrypted-media; picture-in-picture; fullscreen"
-              allowFullScreen
-            />
-            <a
-              className="text-link"
-              href={`https://www.youtube.com/watch?v=${music.id}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Watch on YouTube
-            </a>
-          </div>
-        )}
-        {query && (tracks.length > 1 || searchUnavailable) && (
-          <div className="companion-tracks">
-            {tracks
-              .filter((track) => track.id !== music?.id)
-              .map((track) => (
-                <button
-                  type="button"
-                  className="btn small"
-                  key={track.id}
-                  onClick={() => openTrack(track)}
-                >
-                  {track.title}
-                </button>
-              ))}
-            {searchUnavailable && (
-              <a
-                className="text-link"
-                href={`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Find a video link on YouTube
-              </a>
-            )}
-          </div>
-        )}
-        <div className="companion-quick">
-          {online &&
-            studyPrompts.map(([label, prompt]) => (
+        {!conversationStarted && online && !aiSetupRequired && (
+          <div className="companion-quick">
+            {studyPrompts.map(([label, prompt]) => (
               <button
                 key={label}
                 type="button"
                 className="btn small"
                 disabled={searching || replying}
-                onClick={() => void sendMessage(prompt)}
+                onClick={() => {
+                  composerInput.current?.focus();
+                  void sendMessage(prompt);
+                }}
               >
                 {label}
               </button>
             ))}
-          <Link
-            className="btn small"
-            to="/support?tool=focus"
-            onClick={() => setOpen(false)}
-          >
-            <Timer size={15} /> Focus timer
-          </Link>
-        </div>
+          </div>
+        )}
         <form className="companion-composer" onSubmit={talk}>
           <input
             id="companion-message"
+            ref={composerInput}
             aria-label={`Message ${name}`}
             name="message"
             placeholder={
@@ -508,13 +461,95 @@ export default function StudyCompanion() {
             <Send size={18} />
           </button>
         </form>
-        {online && (
-          <p className="helper companion-chat-notice">
-            Gemini receives your message and up to three recent AI exchanges.
-          </p>
-        )}
-        <details className="companion-options">
-          <summary>Companion preferences</summary>
+        <details
+          className="companion-options"
+          open={optionsOpen}
+          onToggle={(event) => setOptionsOpen(event.currentTarget.open)}
+        >
+          <summary>Music &amp; preferences</summary>
+          <div className="companion-focus-player">
+            <strong>Built-in focus music</strong>
+            <audio
+              ref={player}
+              aria-label="Built-in focus music"
+              src={`${import.meta.env?.BASE_URL ?? "/"}pip-focus.wav`}
+              controls
+              loop
+              preload="none"
+              onPlay={() => {
+                setMusic(undefined);
+                setAudioError(false);
+                setAmbient(true);
+              }}
+              onPause={() => setAmbient(false)}
+              onError={() => {
+                setAmbient(false);
+                setAudioError(true);
+              }}
+            />
+            {audioError && (
+              <small role="status">
+                Focus music couldn’t start. Try playing it again.
+              </small>
+            )}
+          </div>
+          {music && (
+            <div className="companion-player">
+              <strong>{music.title}</strong>
+              <iframe
+                title={music.title}
+                src={`https://www.youtube-nocookie.com/embed/${music.id}`}
+                allow="encrypted-media; picture-in-picture; fullscreen"
+                allowFullScreen
+              />
+              <a
+                className="text-link"
+                href={`https://www.youtube.com/watch?v=${music.id}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Watch on YouTube
+              </a>
+            </div>
+          )}
+          {query && (tracks.length > 1 || searchUnavailable) && (
+            <div className="companion-tracks">
+              {tracks
+                .filter((track) => track.id !== music?.id)
+                .map((track) => (
+                  <button
+                    type="button"
+                    className="btn small"
+                    key={track.id}
+                    onClick={() => openTrack(track)}
+                  >
+                    {track.title}
+                  </button>
+                ))}
+              {searchUnavailable && (
+                <a
+                  className="text-link"
+                  href={`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Find a video link on YouTube
+                </a>
+              )}
+            </div>
+          )}
+          <Link
+            className="btn small"
+            to="/support?tool=focus"
+            onClick={() => setOpen(false)}
+          >
+            <Timer size={15} /> Focus timer
+          </Link>
+          {online && (
+            <p className="helper companion-chat-notice">
+              Gemini receives your message and up to three recent AI exchanges.
+            </p>
+          )}
           <Link
             to="/support?tool=wellbeing#companion"
             onClick={() => setOpen(false)}

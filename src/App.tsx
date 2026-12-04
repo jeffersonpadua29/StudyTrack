@@ -9,6 +9,7 @@ import Tasks from "./pages/Tasks";
 import Classes, { ClassWorkspace } from "./pages/Classes";
 import Notes from "./pages/Notes";
 import Planner from "./pages/Planner";
+import StudentBudget from "./components/StudentBudget";
 import StudentSupport from "./pages/StudentSupport";
 import { Notifications } from "./pages/Community";
 import { Auth, Profile, Settings } from "./pages/Account";
@@ -47,6 +48,7 @@ export default function App() {
           <Route index element={<Dashboard />} />
           <Route path="tasks" element={<Tasks />} />
           <Route path="planner" element={<Planner />} />
+          <Route path="budget" element={<StudentBudget />} />
           <Route path="support" element={<StudentSupport />} />
           <Route path="classes" element={<Classes />} />
           <Route path="classes/:id" element={<ClassWorkspace />} />

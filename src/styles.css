@@ -855,7 +855,7 @@ main#main {
   gap: 14px;
   min-height: 74px;
   padding: 14px 22px;
-  border-top: 1px solid #edf0f5;
+  border-top: 1px solid var(--st-divider);
 }
 .task-check {
   border: 1.5px solid #c6ccd9;

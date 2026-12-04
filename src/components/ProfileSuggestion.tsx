@@ -47,7 +47,7 @@ export default function ProfileSuggestion({
   }
 
   return (
-    <Field label={label} hint="Choose a suggestion or save what you type.">
+    <Field label={label}>
       <div className="profile-suggest">
         <input
           name={name}

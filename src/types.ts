@@ -84,12 +84,14 @@ export interface BudgetEntry {
   id: string;
   kind: "income" | "expense";
   label: string;
+  category?: string;
   amountInCentavos: number;
   date: string;
 }
 
 export interface AppData {
   budgetEntries?: BudgetEntry[];
+  budgetLimits?: Record<string, number>;
   companion?: { name: string; character: "owl" | "cat" | "dog" };
   quizResults?: {
     id: string;

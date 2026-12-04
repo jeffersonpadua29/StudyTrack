@@ -20,6 +20,7 @@ const routes = [
   ["/", "Student budget"],
   ["/tasks", "See your personal tasks and class requirements together."],
   ["/planner", "Schedule study sessions and track your available time."],
+  ["/budget", "Spending by category"],
   ["/support", "Try a photosynthesis example"],
   ["/support?tool=plan", "Build a study plan"],
   ["/support?tool=resources", "Bagong Pilipinas Merit Scholarship"],
@@ -58,6 +59,7 @@ test("all required routes render their intended screen", () => {
 test("the student budget totals the selected month in Philippine pesos", () => {
   const data = createSeed();
   const date = dateKey();
+  data.budgetLimits = { [date.slice(0, 7)]: 15000 };
   data.budgetEntries = [
     {
       id: "income",
@@ -91,6 +93,7 @@ test("the student budget totals the selected month in Philippine pesos", () => {
   assert.match(html, /₱500\.00/);
   assert.match(html, /₱125\.25/);
   assert.match(html, /₱374\.75/);
+  assert.match(html, /₱24\.75 left to spend/);
   assert.doesNotMatch(html, /Previous semester/);
 });
 test("task details show progress actions and plain information without opening the editor", () => {

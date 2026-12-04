@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Pause, Play } from "lucide-react";
+import { readTheme } from "../lib/theme";
 
 const previews = [
   {
@@ -78,6 +79,8 @@ export default function AuthPreview() {
   );
   const selected = positionOf(slide);
   const feature = previews[selected - 1];
+  const theme = readTheme();
+  const previewDirectory = `${import.meta.env?.BASE_URL ?? "/"}previews/`;
 
   useEffect(() => {
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -182,13 +185,21 @@ export default function AuthPreview() {
                 key={position}
                 aria-hidden={position !== slide}
               >
-                <img
-                  src={`${import.meta.env?.BASE_URL ?? "/"}previews/${preview.image}.png`}
-                  width={1320}
-                  height={822}
-                  alt={preview.alt}
-                  draggable={false}
-                />
+                <picture>
+                  {theme === "system" && (
+                    <source
+                      media="(prefers-color-scheme: dark)"
+                      srcSet={`${previewDirectory}dark/${preview.image}.png`}
+                    />
+                  )}
+                  <img
+                    src={`${previewDirectory}${theme === "dark" ? "dark/" : ""}${preview.image}.png`}
+                    width={1320}
+                    height={822}
+                    alt={preview.alt}
+                    draggable={false}
+                  />
+                </picture>
               </figure>
             ))}
           </div>
