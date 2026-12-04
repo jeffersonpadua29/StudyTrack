@@ -689,7 +689,7 @@
 }
 
 .student-nav.support-tools {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 2px;
   background: var(--outline);
   overflow: hidden;
@@ -726,7 +726,7 @@
 
 @media (max-width: 1210px) {
   .student-nav.support-tools {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
   }
 }
 
@@ -734,6 +734,30 @@
   .student-nav.support-tools {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+.wellbeing-moods,
+.wellbeing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.wellbeing-response,
+.wellbeing-breather-active {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  background: var(--st-accent-surface);
+  border: 2px solid var(--outline);
+  border-radius: var(--st-radius-control);
+}
+
+.wellbeing-breather-active {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .companion-focus-player {

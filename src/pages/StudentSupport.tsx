@@ -55,20 +55,13 @@ export default function StudentSupport() {
           <Link
             key={id}
             to={`?tool=${id}`}
-            aria-current={active === id && !customizing ? "page" : undefined}
+            aria-current={active === id ? "page" : undefined}
             className="btn"
           >
-            <Icon aria-hidden="true" size={17} /> {label}
+            <Icon aria-hidden="true" size={17} />{" "}
+            {id === "wellbeing" ? `Well-being & ${companion.name}` : label}
           </Link>
         ))}
-        <Link
-          className="btn companion-customize"
-          to="?tool=wellbeing#companion"
-          aria-current={customizing ? "location" : undefined}
-        >
-          <CompanionAvatar character={companion.character} size={22} />{" "}
-          Customize {companion.name}
-        </Link>
       </nav>
       {active === "tutor" && <Tutor key={practice} practice={practice} />}
       {active === "plan" && <StudyPlan />}
@@ -548,24 +541,96 @@ const checkIns = {
     label: "Doing okay",
     response:
       "Take a moment to notice what helped today. If you’re ready to study, pick one small goal and leave time for a break.",
+    actions: [
+      { label: "Start a focus session", to: "?tool=focus" },
+      { label: "Plan a study block", to: "?tool=plan" },
+    ],
+    suggestBreathing: false,
+  },
+  tired: {
+    label: "Low energy or tired",
+    response:
+      "Keep things light today. Drink some water, take a short timed break, and focus on just one priority task instead of everything at once.",
+    actions: [
+      { label: "Take a 5-min break", to: "?tool=focus" },
+      { label: "Review study plan", to: "?tool=plan" },
+    ],
+    suggestBreathing: false,
   },
   stressed: {
     label: "Stressed or overwhelmed",
     response:
       "Choose one task you can pause or ask for help with. A trusted classmate, instructor, or school guidance counselor can help you work through academic pressure.",
+    actions: [
+      { label: "Take a short break", to: "?tool=focus" },
+      { label: "Find student support", to: "?tool=resources" },
+    ],
+    suggestBreathing: true,
   },
   support: {
     label: "I’d like support",
     response:
       "Reach out to your campus guidance counselor, campus clinic, or someone you trust. You can start by saying, “I’m having a hard time and could use someone to talk to.”",
+    actions: [{ label: "Find student support services", to: "?tool=resources" }],
+    suggestBreathing: true,
   },
 };
+
+const breathingPhases = [
+  { label: "Inhale slowly", seconds: 4 },
+  { label: "Hold gently", seconds: 4 },
+  { label: "Exhale slowly", seconds: 4 },
+] as const;
+
 function Wellbeing() {
   const { data, update, toast } = useApp();
   const companion = data.companion ?? { name: "Pip", character: "owl" };
   const [mood, setMood] = useState<keyof typeof checkIns | "">("");
+  const [breather, setBreather] = useState<{
+    step: number;
+    seconds: number;
+    cycles: number;
+  } | null>(null);
   const [name, setName] = useState(companion.name);
   const [character, setCharacter] = useState(companion.character);
+  const breathingActive = breather !== null;
+
+  useEffect(() => {
+    if (!breathingActive) return;
+    const timer = window.setInterval(() => {
+      setBreather((current) => {
+        if (!current) return null;
+        if (current.seconds > 1) {
+          return { ...current, seconds: current.seconds - 1 };
+        }
+        const nextStep = (current.step + 1) % breathingPhases.length;
+        const nextCycles = nextStep === 0 ? current.cycles - 1 : current.cycles;
+        if (nextCycles <= 0) return null;
+        return {
+          step: nextStep,
+          seconds: breathingPhases[nextStep].seconds,
+          cycles: nextCycles,
+        };
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [breathingActive]);
+
+  function startBreathing() {
+    setBreather({
+      step: 0,
+      seconds: breathingPhases[0].seconds,
+      cycles: 4,
+    });
+  }
+
+  function selectMood(next: keyof typeof checkIns | "") {
+    setMood(next);
+    if (!next) setBreather(null);
+  }
+
+  const selected = mood ? checkIns[mood] : undefined;
+
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <section className="panel student-tool form">
@@ -573,11 +638,30 @@ function Wellbeing() {
         <p className="helper">
           Your answer stays on this screen and is cleared when you leave it.
         </p>
+        <div
+          className="wellbeing-moods"
+          role="group"
+          aria-label="How are you feeling today?"
+        >
+          {Object.entries(checkIns).map(([key, value]) => (
+            <button
+              key={key}
+              type="button"
+              className={mood === key ? "btn primary small" : "btn small"}
+              aria-pressed={mood === key}
+              onClick={() =>
+                selectMood(mood === key ? "" : (key as keyof typeof checkIns))
+              }
+            >
+              {value.label}
+            </button>
+          ))}
+        </div>
         <label>
-          How are you feeling today?
+          Or choose from the list
           <select
             value={mood}
-            onChange={(e) => setMood(e.target.value as typeof mood)}
+            onChange={(e) => selectMood(e.target.value as typeof mood)}
           >
             <option value="">Choose how you feel</option>
             {Object.entries(checkIns).map(([key, value]) => (
@@ -587,7 +671,65 @@ function Wellbeing() {
             ))}
           </select>
         </label>
-        <div role="status">{mood && checkIns[mood].response}</div>
+        {selected && (
+          <div className="wellbeing-response" role="status">
+            <p>{selected.response}</p>
+            <div className="wellbeing-actions">
+              {selected.actions.map((action) => (
+                <Link key={action.to} className="btn small" to={action.to}>
+                  {action.label}
+                </Link>
+              ))}
+              {selected.suggestBreathing && !breather && (
+                <button
+                  type="button"
+                  className="btn primary small"
+                  onClick={startBreathing}
+                >
+                  Start 1-minute breathing reset
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn small"
+                onClick={() => selectMood("")}
+              >
+                Clear check-in
+              </button>
+            </div>
+          </div>
+        )}
+        <div className="wellbeing-breather">
+          {breather ? (
+            <div className="wellbeing-breather-active" role="status">
+              <div>
+                <strong>{breathingPhases[breather.step].label}</strong>
+                <span className="helper">
+                  {" "}
+                  · {breather.seconds}s ({breather.cycles}{" "}
+                  {breather.cycles === 1 ? "round" : "rounds"} left)
+                </span>
+              </div>
+              <button
+                type="button"
+                className="btn small"
+                onClick={() => setBreather(null)}
+              >
+                Stop reset
+              </button>
+            </div>
+          ) : (
+            !selected?.suggestBreathing && (
+              <button
+                type="button"
+                className="btn small w-fit"
+                onClick={startBreathing}
+              >
+                Take a 1-minute breathing reset
+              </button>
+            )
+          )}
+        </div>
         <Link className="text-link" to="?tool=resources">
           Find student support services
         </Link>
