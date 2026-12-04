@@ -1,4 +1,4 @@
-﻿<p align="center">
+<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="src/assets/studytrack-logo-dark.png" />
     <img src="src/assets/studytrack-logo.png" alt="StudyTrack" width="320" />
