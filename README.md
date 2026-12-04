@@ -57,6 +57,8 @@ npm.cmd run dev
 
 Open the local URL printed by Vite. The demo works without cloud credentials. Use [.env.example](.env.example) for the browser-side Firebase and Supabase settings if you want to connect a cloud workspace. Store private Gemini and YouTube API keys in Supabase Edge Function secrets.
 
+Signed-in students can delete their accounts from **Settings → Delete account**. Apply the account deletion migration before deploying the updated `student-workspace`, `study-profile`, `study-classes`, `study-tutor`, and `study-music` functions. Students must archive active classes they own before deleting their account.
+
 ```powershell
 npm.cmd test
 npm.cmd run build

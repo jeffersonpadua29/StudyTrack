@@ -21,6 +21,7 @@ import { useApp } from "../state/AppContext";
 import { Avatar, Field, Modal, PageHeading } from "../components/ui";
 import { createSeed } from "../data/seed";
 import AuthPreview from "../components/AuthPreview";
+import DeleteAccount from "../components/DeleteAccount";
 import BrandLogo from "../components/BrandLogo";
 import ProfileSuggestion from "../components/ProfileSuggestion";
 import { invokeAccountFunction } from "../services/cloud";
@@ -481,6 +482,15 @@ export function Settings() {
           </div>
         </section>
         {online && <PasswordSettings />}
+        {online && firebaseAuth?.currentUser && (
+          <section className="panel panel-padding">
+            <h2>Delete account</h2>
+            <p className="helper">
+              Permanently remove your StudyTrack account and its saved data.
+            </p>
+            <DeleteAccount user={firebaseAuth.currentUser} />
+          </section>
+        )}
       </div>
       {reset && (
         <Modal

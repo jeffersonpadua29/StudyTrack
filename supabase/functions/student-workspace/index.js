@@ -1,6 +1,8 @@
 import {
   databaseAdmin,
-  firebaseStudent,
+  firebaseAccount,
+  isClosedAccount,
+  avatarPath,
   headers,
   reply,
 } from "../_shared/firebase.js";
@@ -25,15 +27,18 @@ Deno.serve(async (request) => {
       { error: "Firebase is not configured on the database service." },
       503,
     );
-  const student = await firebaseStudent(request);
-  if (!student)
+  const student = await firebaseAccount(request);
+  if (!student || (student.provider === "password" && !student.emailVerified))
     return reply({ error: "Sign in to your StudyTrack account again." }, 401);
   try {
-    const table = databaseAdmin().from("firebase_student_workspaces");
+    const db = databaseAdmin();
+    const closed = await isClosedAccount(db, student);
+    const table = db.from("firebase_student_workspaces");
     const owner = (query) =>
       query.eq("project_id", student.projectId).eq("user_id", student.id);
     const read = () => owner(table.select("data, revision")).maybeSingle();
     if (request.method === "GET") {
+      if (closed) return reply({ error: "Finish deleting this account." }, 410);
       const { data, error } = await read();
       if (error) throw error;
       return reply({ workspace: data });
@@ -51,6 +56,35 @@ Deno.serve(async (request) => {
     } catch {
       return reply({ error: "Invalid workspace request." }, 400);
     }
+    if (input?.action === "deleteAccount") {
+      if (Math.floor(Date.now() / 1000) - student.authenticatedAt > 300)
+        return reply(
+          { error: "Confirm your sign-in again to delete this account." },
+          403,
+        );
+      const { data: deleted, error } = await db.rpc(
+        "studytrack_delete_account",
+        {
+          account_project: student.projectId,
+          account_id: student.id,
+        },
+      );
+      if (error) throw error;
+      if (!deleted)
+        return reply(
+          {
+            error:
+              "Archive the active classes you own in My classes before deleting your account.",
+          },
+          409,
+        );
+      const { error: avatarError } = await db.storage
+        .from("studytrack-avatars")
+        .remove([await avatarPath(student)]);
+      if (avatarError) throw avatarError;
+      return reply({ deleted: true });
+    }
+    if (closed) return reply({ error: "Finish deleting this account." }, 410);
     const { data, revision } = input ?? {};
     if (
       !data ||

@@ -1,23 +1,14 @@
 import {
+  avatarPath,
   databaseAdmin,
   firebaseStudent,
   headers,
+  isClosedAccount,
   reply,
 } from "../_shared/firebase.js";
 
 const bucketName = "studytrack-avatars";
 const limit = 5 * 1024 * 1024;
-async function avatarPath(student) {
-  const input = new TextEncoder().encode(
-    JSON.stringify([student.projectId, student.id]),
-  );
-  const hash = await crypto.subtle.digest("SHA-256", input);
-  return (
-    [...new Uint8Array(hash)]
-      .map((byte) => byte.toString(16).padStart(2, "0"))
-      .join("") + "/avatar"
-  );
-}
 const validImage = (bytes, type) => {
   if (type === "image/jpeg")
     return bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
@@ -66,6 +57,11 @@ Deno.serve(async (request) => {
         cacheControl: "60",
       });
       if (error) throw error;
+      if (await isClosedAccount(db, student)) {
+        const { error: cleanupError } = await bucket.remove([path]);
+        if (cleanupError) throw cleanupError;
+        return reply({ error: "This StudyTrack account has been closed." }, 410);
+      }
       return reply({
         url:
           bucket.getPublicUrl(path).data.publicUrl +

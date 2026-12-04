@@ -15,10 +15,16 @@ import {
 } from "@firebase/auth";
 import AuthPreview from "../components/AuthPreview";
 import BrandLogo from "../components/BrandLogo";
+import DeleteAccount from "../components/DeleteAccount";
 import googleSignInLogo from "../assets/google-sign-in.png";
 import { Field } from "../components/ui";
 import { AppProvider } from "./AppContext";
-import { cloud, loadWorkspace, saveWorkspace } from "../services/cloud";
+import {
+  AccountFunctionError,
+  cloud,
+  loadWorkspace,
+  saveWorkspace,
+} from "../services/cloud";
 import {
   firebaseAuth,
   signOutAccount,
@@ -496,6 +502,7 @@ function CloudWorkspace({
     useState<Awaited<ReturnType<typeof loadWorkspace>>>();
   const [error, setError] = useState("");
   const [attempt, retry] = useState(0);
+  const [deletionPending, setDeletionPending] = useState(false);
 
   useEffect(() => {
     if (!cloud) return;
@@ -505,6 +512,12 @@ function CloudWorkspace({
         if (active) setWorkspace(result);
       },
       (failure: unknown) => {
+        if (
+          active &&
+          failure instanceof AccountFunctionError &&
+          failure.status === 410
+        )
+          setDeletionPending(true);
         if (active)
           setError(
             failure instanceof Error
@@ -655,17 +668,21 @@ function CloudWorkspace({
               "Connect the online database to open your StudyTrack workspace."}
           </p>
           <div className="row wrap">
-            {cloud && (
-              <button
-                type="button"
-                className="btn primary"
-                onClick={() => {
-                  setError("");
-                  retry(attempt + 1);
-                }}
-              >
-                Retry
-              </button>
+            {deletionPending ? (
+              <DeleteAccount user={user} pending />
+            ) : (
+              cloud && (
+                <button
+                  type="button"
+                  className="btn primary"
+                  onClick={() => {
+                    setError("");
+                    retry(attempt + 1);
+                  }}
+                >
+                  Retry
+                </button>
+              )
             )}
             <button
               type="button"

@@ -32,7 +32,35 @@ export async function firebaseStudent(request) {
   const account = await firebaseAccount(request);
   if (!account || (account.provider === "password" && !account.emailVerified))
     return null;
-  return { id: account.id, projectId: account.projectId };
+  try {
+    if (await isClosedAccount(databaseAdmin(), account)) return null;
+    return { id: account.id, projectId: account.projectId };
+  } catch {
+    return null;
+  }
+}
+
+export async function isClosedAccount(database, account) {
+  const { data, error } = await database
+    .from("studytrack_deleted_accounts")
+    .select("user_id")
+    .eq("project_id", account.projectId)
+    .eq("user_id", account.id)
+    .maybeSingle();
+  if (error) throw error;
+  return Boolean(data);
+}
+
+export async function avatarPath(student) {
+  const input = new TextEncoder().encode(
+    JSON.stringify([student.projectId, student.id]),
+  );
+  const hash = await crypto.subtle.digest("SHA-256", input);
+  return (
+    [...new Uint8Array(hash)]
+      .map((byte) => byte.toString(16).padStart(2, "0"))
+      .join("") + "/avatar"
+  );
 }
 
 export async function firebaseAccount(request) {
@@ -64,6 +92,7 @@ export async function firebaseAccount(request) {
       projectId,
       email: typeof payload.email === "string" ? payload.email : "",
       emailVerified: payload.email_verified === true,
+      authenticatedAt: payload.auth_time,
       provider: payload.firebase?.sign_in_provider,
     };
   } catch {
