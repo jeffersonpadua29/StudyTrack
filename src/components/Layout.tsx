@@ -1,5 +1,5 @@
 import { useNotifications } from "../state/useNotifications";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   NavLink,
   Link,
@@ -16,7 +16,7 @@ import {
   Bell,
   Settings,
   UserRound,
-  PanelLeftClose,
+  GripVertical,
   Menu,
   ChevronDown,
   ArrowUpRight,
@@ -53,6 +53,10 @@ export default function Layout() {
   const { data, storageError, online, saving, retrySave, signOut } = useApp();
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [dragOffset, setDragOffset] = useState<number>();
+  const sidebarDrag = useRef<{ pointerId: number; startX: number } | null>(
+    null,
+  );
   const [profileOpen, setProfileOpen] = useState(false);
   const [inboxOpen, setInboxOpen] = useState(false);
   const navigate = useNavigate();
@@ -86,7 +90,7 @@ export default function Layout() {
           onClick={() => setOpen(false)}
         />
       )}
-      <aside className={`sidebar ${open ? "open" : ""}`}>
+      <aside id="workspace-sidebar" className={`sidebar ${open ? "open" : ""}`}>
         <div className="sidebar-heading">
           <Link
             to="/"
@@ -155,16 +159,70 @@ export default function Layout() {
           </Link>
         </div>
       </aside>
+      <button
+        type="button"
+        className="sidebar-drag-handle desktop-only"
+        aria-label={collapsed ? "Expand sidebar" : "Minimize sidebar"}
+        aria-controls="workspace-sidebar"
+        aria-expanded={!collapsed}
+        title={
+          collapsed
+            ? "Drag right to expand sidebar"
+            : "Drag left to minimize sidebar"
+        }
+        data-dragging={dragOffset !== undefined}
+        style={
+          dragOffset === undefined
+            ? undefined
+            : { translate: `${dragOffset}px 0` }
+        }
+        onPointerDown={(event) => {
+          if (!event.isPrimary || event.button !== 0) return;
+          sidebarDrag.current = {
+            pointerId: event.pointerId,
+            startX: event.clientX,
+          };
+          event.currentTarget.setPointerCapture(event.pointerId);
+          setDragOffset(0);
+        }}
+        onPointerMove={(event) => {
+          const drag = sidebarDrag.current;
+          if (drag?.pointerId !== event.pointerId) return;
+          const offset = event.clientX - drag.startX;
+          setDragOffset(
+            collapsed
+              ? Math.max(0, Math.min(96, offset))
+              : Math.min(0, Math.max(-96, offset)),
+          );
+        }}
+        onPointerUp={(event) => {
+          const drag = sidebarDrag.current;
+          if (drag?.pointerId !== event.pointerId) return;
+          const distance = event.clientX - drag.startX;
+          if (distance <= -36) setCollapsed(true);
+          if (distance >= 36) setCollapsed(false);
+          sidebarDrag.current = null;
+          setDragOffset(undefined);
+        }}
+        onLostPointerCapture={(event) => {
+          if (sidebarDrag.current?.pointerId !== event.pointerId) return;
+          sidebarDrag.current = null;
+          setDragOffset(undefined);
+        }}
+        onClick={(event) => {
+          if (event.detail === 0) setCollapsed((previous) => !previous);
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+          event.preventDefault();
+          setCollapsed(event.key === "ArrowLeft");
+        }}
+      >
+        <Icon icon={GripVertical} size={17} />
+      </button>
       <div className="app-body">
         <header className="topbar">
           <div className="topbar-title">
-            <button
-              className="icon-btn desktop-only"
-              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              onClick={() => setCollapsed(!collapsed)}
-            >
-              <Icon icon={PanelLeftClose} />
-            </button>
             <button
               className="icon-btn mobile-only"
               aria-label="Open navigation"
@@ -173,7 +231,6 @@ export default function Layout() {
             >
               <Icon icon={Menu} />
             </button>
-            <span className="topbar-divider" />
             <span>{title}</span>
           </div>
           <div className="topbar-actions">

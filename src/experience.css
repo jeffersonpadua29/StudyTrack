@@ -258,21 +258,52 @@ progress::-webkit-progress-value {
   flex: none;
 }
 @media (min-width: 761px) {
+  .app-shell {
+    --sidebar-edge: 228px;
+  }
+  .app-shell.sidebar-collapsed {
+    --sidebar-edge: 68px;
+  }
   .app-shell .sidebar {
+    width: var(--sidebar-edge);
     transition: width 220ms var(--study-ease);
   }
   .app-shell .app-body {
     flex: 1;
+    margin-left: var(--sidebar-edge);
     transition: margin-left 220ms var(--study-ease);
   }
   .app-shell.sidebar-collapsed .sidebar {
     display: flex;
-    width: 68px;
     padding-inline: 9px;
     overflow-x: hidden;
   }
-  .app-shell.sidebar-collapsed .app-body {
-    margin-left: 68px;
+  .sidebar-drag-handle {
+    position: fixed;
+    z-index: 41;
+    top: 22px;
+    left: calc(var(--sidebar-edge) - 13px);
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 44px;
+    padding: 0;
+    border: 2px solid var(--ink);
+    border-radius: 8px;
+    background: var(--lavender);
+    color: var(--ink);
+    box-shadow: 2px 2px 0 var(--ink);
+    cursor: ew-resize;
+    touch-action: none;
+    user-select: none;
+    transition: left 220ms var(--study-ease), background-color var(--study-hover);
+  }
+  .sidebar-drag-handle:is(:hover, [data-dragging="true"]) {
+    background: var(--coral);
+  }
+  .sidebar-drag-handle:focus-visible {
+    outline: 2px solid var(--st-focus);
+    outline-offset: 3px;
   }
   .sidebar-collapsed .sidebar-heading {
     margin-bottom: 1.1rem;
@@ -299,6 +330,11 @@ progress::-webkit-progress-value {
     width: 1px;
     height: 1px;
     overflow: hidden;
+  }
+}
+@media (761px <= width <= 1250px) {
+  .app-shell:not(.sidebar-collapsed) {
+    --sidebar-edge: 205px;
   }
 }
 @media (max-width: 1020px) {
