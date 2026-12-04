@@ -17,6 +17,7 @@ import {
   type User,
 } from "@firebase/auth";
 import AuthPreview from "../components/AuthPreview";
+import googleSignInLogo from "../assets/google-sign-in.png";
 import BrandLogo from "../components/BrandLogo";
 import { Field } from "../components/ui";
 import { AppProvider } from "./AppContext";
@@ -392,7 +393,8 @@ function FirebaseLogin() {
           </form>
           {mode === "login" && (
             <button
-              className="btn full"
+              type="button"
+              className="btn full google-sign-in"
               disabled={busy}
               onClick={() =>
                 void run(() => {
@@ -402,6 +404,7 @@ function FirebaseLogin() {
                 })
               }
             >
+              <img src={googleSignInLogo} alt="" width={20} height={20} />
               Continue with Google
             </button>
           )}

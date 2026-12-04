@@ -124,6 +124,22 @@ progress::-webkit-progress-value {
 .account-loading .study-skeleton {
   margin-bottom: 1rem;
 }
+.auth-form .google-sign-in {
+  min-height: 44px;
+  gap: 10px;
+  border-color: #747775;
+  background: #fff;
+  color: #1f1f1f;
+}
+
+.auth-form .google-sign-in:hover:not(:disabled) {
+  background: #f8f9fa;
+}
+
+.google-sign-in img {
+  flex: none;
+}
+
 .auth-spinner {
   width: 1em;
   height: 1em;
