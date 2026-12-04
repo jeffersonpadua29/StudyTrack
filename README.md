@@ -7,62 +7,57 @@
 
 # StudyTrack
 
-**StudyTrack** is a student-centered academic workspace designed to bring coursework, study planning, class collaboration, budgeting, and AI-assisted study support together in one place.
+StudyTrack is a web application that helps college and university students organize coursework, plan study time, collaborate with classmates, and manage everyday expenses. It combines a personal workspace, shared classes, and AI-assisted study tools, with English and Filipino tutoring and budgeting in Philippine pesos.
 
----
+## System background
 
-## Background & Purpose
+A student's day can start with an assignment in a class chat, continue with notes in a separate app, and end with a study plan written in a notebook. When deadlines, notes, and schedules are scattered, it takes extra work just to decide what to do next. StudyTrack was built around that decision. The dashboard shows what is due and what is scheduled, while the rest of the workspace lets students act on that information.
 
-Students often juggle multiple tools at once—spreadsheets for deadlines, messaging apps for group announcements, separate note apps, Pomodoro timers, and finance trackers. **StudyTrack** was built to unify those daily academic workflows into a single, distraction-free web application tailored especially for college and university students (with built-in support for Philippine pesos, local scholarship directories, and bilingual English/Filipino study help).
+The system aims to help students prioritize coursework, make realistic study plans, find support when they get stuck, and track their expenses throughout the month.
 
-Whether used individually as an offline-capable local workspace or connected to the cloud for cross-device sync and shared class spaces, StudyTrack focuses on helping students stay ahead of deadlines, build consistent study habits, and collaborate cleanly with classmates.
+## Problems StudyTrack addresses
 
----
+| Student problem                                                     | How StudyTrack helps                                                                                                                                                                                                                |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Deadlines are scattered across classes.**                         | **My Work** brings personal tasks and shared class requirements into one list. The dashboard shows upcoming deadlines and completion progress.                                                                                      |
+| **It’s hard to make time to study and stick to the plan.**          | The **Study Planner** shows sessions on a calendar, checks for overlaps, and suggests review sessions. The **Focus Timer** supports timed study and breaks.                                                                         |
+| **Class materials are hard to find in a group chat.**               | **Shared Classes** group requirements, notes, and announcements. Invitation codes, join approvals, and member roles help manage class access. Students can also save personal notes and share a copy with a class.                  |
+| **Students need extra practice or an explanation they can follow.** | The **Gemini Tutor** explains lessons, summarizes notes, and generates quizzes in English or Filipino. **Pip**, a customizable study pet, gives reminders, helps draft study plans, asks practice questions, and plays focus music. |
+| **Students can lose track of allowance and expenses.**              | **Student Budget** records income and expenses in Philippine pesos, tracks spending by category, and shows how much remains under a monthly limit.                                                                                  |
+| **Support resources can be difficult to locate.**                   | **Student Support** includes well-being check-ins and a directory of academic, scholarship, and student assistance resources.                                                                                                       |
 
-## Key Capabilities
+## Tech stack
 
-### Personal Space
-- **Dashboard**: At-a-glance overview of upcoming deadlines, task completion progress, next scheduled study sessions, and class updates.
-- **My Work**: Unified task manager combining personal tasks and shared class requirements, with status tracking, priorities, and detail views.
-- **Study Planner**: Weekly timetable and session scheduler with overlap detection, daily study capacity limits, and smart session suggestions built around deadlines.
-- **My Notes**: Private rich study notes with local highlight extraction and the option to publish a copy to a shared class.
-- **Student Budget**: Monthly allowance, income, and expense tracking in Philippine pesos (`₱`) with category breakdowns and remaining-budget alerts.
+| Layer                            | Technologies                                                       | Role in StudyTrack                                                                                                                                                   |
+| -------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Frontend                         | React, TypeScript, Vite, React Router                              | Builds the web interface, checks types, bundles the app, and handles navigation.                                                                                     |
+| UI                               | Tailwind CSS, custom CSS, Lucide, Geist, Gasoek One                | Provides responsive layouts, icons, typography, and light and dark themes.                                                                                           |
+| Authentication                   | Firebase Authentication                                            | Handles Google and email/password sign-in, sends email verification links, and issues ID tokens.                                                                     |
+| Backend and database             | Supabase Edge Functions, PostgreSQL, SQL migrations, `jose`        | Verifies Firebase ID tokens, enforces workspace and class access, and stores data for signed-in users.                                                               |
+| AI and music                     | Google Gemini API, YouTube Data API v3, YouTube embeds, HTML audio | Powers the tutor and Pip's conversational study help. Optional YouTube search finds tracks by title or artist, and the bundled focus track plays through HTML audio. |
+| Document import                  | PDF.js and browser file APIs                                       | Extracts text from selectable PDFs and reads TXT and Markdown files in the browser.                                                                                  |
+| Local and installable experience | Browser local storage, Web App Manifest, service worker            | Saves demo data locally, supports app installation, and provides an offline fallback page.                                                                           |
+| Testing and tooling              | Node.js test runner, `tsx`, TypeScript compiler, Prettier          | Tests routes and core workflows, checks types, and formats source files.                                                                                             |
 
-### Shared Class Space
-- **Collaborative Classes**: Create or join classes via invitation codes with admin approval workflows and member role management.
-- **Shared Coursework & Feed**: Synced class requirements, shared notes, and class announcements across approved members.
-- **Opt-in Leaderboard**: Weekly class progress ranking based on on-time first completions.
+## How it works
 
-### Student Support & Study Companion (Pip)
-- **AI Tutor & Quizzes**: Powered by Google Gemini to explain lessons, summarize notes, and generate 5-item practice quizzes in **English** or **Filipino** from pasted text, saved notes, or locally parsed PDF, TXT, and Markdown files.
-- **Study Companion (Pip)**: A customizable study pet (owl, cat, or dog) that offers deadline reminders, conversational study help, and focus music playback (built-in ambient focus audio and optional YouTube song search).
-- **Focus Timer**: Built-in Pomodoro timer with configurable study sessions and short/long breaks.
-- **Resources & Well-being**: Searchable academic and scholarship resource directory alongside private well-being check-in prompts.
+1. **Sign in.** Firebase handles authentication. Email/password registration stays pending until the student opens the verification link.
+2. **Open a workspace.** The browser sends a Firebase ID token to Supabase Edge Functions. The functions verify the token before accessing personal workspace data or checking class permissions.
+3. **Save and sync.** PostgreSQL stores signed-in workspace data. Revision checks and merge logic help reconcile edits from two devices. With no Firebase configuration, the demo stores its data in the browser.
+4. **Request study help.** StudyTrack extracts file text locally. When a student submits study material, the tutor sends the submitted text to Gemini through a server-side function that applies a per-account request limit.
 
-### Experience & Accessibility
-- **Light & Dark Themes**: Supports light, dark, and system-matched themes with high-contrast neo-brutalist UI styling.
-- **Offline & PWA Ready**: Installable as a Progressive Web App with an offline fallback page and automatic browser-local demo mode when cloud credentials are absent.
+## Run locally
 
----
+From the project folder on Windows, run the following commands.
 
-## System Architecture Overview
+```powershell
+npm.cmd ci
+npm.cmd run dev
+```
 
-StudyTrack follows a decoupled client-server design:
+Open the local URL printed by Vite. The demo works without cloud credentials. Use [.env.example](.env.example) for the browser-side Firebase and Supabase settings if you want to connect a cloud workspace. Store private Gemini and YouTube API keys in Supabase Edge Function secrets.
 
-1. **Frontend Client**: A single-page React + TypeScript application bundled with Vite. When cloud services are not configured, it runs in a browser-local demo mode; when connected, it synchronizes personal workspaces and shared class data in near real time.
-2. **Authentication & Verification**: Firebase Authentication manages Google sign-in and email/password signups with email verification links. It also issues short-lived ID tokens.
-3. **Serverless API & Database**: Supabase Edge Functions verify Firebase ID tokens on every request before reading or writing to Supabase Postgres. Row-Level Security (RLS) is enforced on database tables so direct client access is restricted, and personal workspaces are stored per verified user with revision-based conflict merging.
-4. **AI & File Privacy**: Uploaded study files (PDF, TXT, Markdown) are parsed locally in the browser using `pdfjs-dist`—only the submitted lesson text is sent to the server-side tutor function, which enforces per-account daily request quotas before calling the Google Gemini API.
-
----
-
-## Tech Stack
-
-| Layer | Technologies |
-| --- | --- |
-| **Frontend** | React 19, TypeScript, Vite 6, React Router 7, Tailwind CSS 4, Lucide Icons, Geist & Gasoek One fonts |
-| **Client Utilities** | `pdfjs-dist` (local PDF text extraction), Web Service Worker & Web App Manifest (PWA) |
-| **Authentication** | Firebase Authentication (email/password, email verification links, and Google sign-in) |
-| **Backend & Database** | Supabase Postgres (with Row-Level Security & SQL migrations), Supabase Edge Functions (Deno / JavaScript), `jose` (JWT verification) |
-| **AI & Media Integrations** | Google Gemini API (`study-tutor` & Pip companion), YouTube Data API v3 (`study-music`, optional) |
-| **Testing & Tooling** | Node.js built-in test runner (`node --test` with `tsx`), TypeScript compiler (`tsc`), Prettier |
+```powershell
+npm.cmd test
+npm.cmd run build
+```
