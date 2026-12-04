@@ -373,6 +373,21 @@ textarea::placeholder {
 .app-shell {
   background: var(--st-background);
 }
+.app-shell main#main {
+  --planner-rule: color-mix(in srgb, var(--st-accent) 8%, transparent);
+  --planner-wash: color-mix(in srgb, var(--st-accent) 6%, var(--st-background));
+  background-image:
+    linear-gradient(to bottom, transparent 12rem, var(--st-background) 32rem),
+    linear-gradient(to right, var(--planner-rule) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--planner-rule) 1px, transparent 1px),
+    linear-gradient(145deg, var(--planner-wash), var(--st-background) 70%);
+  background-size: auto, 28px 28px, 28px 28px, auto;
+}
+@media (forced-colors: active) {
+  .app-shell main#main {
+    background-image: none;
+  }
+}
 .app-shell .dropdown {
   background: var(--st-surface);
   color: var(--st-text);
