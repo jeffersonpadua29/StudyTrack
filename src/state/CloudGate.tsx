@@ -49,7 +49,7 @@ function AccountGate({ children }: { children: ReactNode }) {
   if (user === undefined) {
     return (
       <main className="auth-main min-h-dvh">
-        <p role="status">Checking your account…</p>
+        <WorkspaceLoading message="Checking your account…" />
       </main>
     );
   }
@@ -734,8 +734,27 @@ function CloudWorkspace({
           </div>
         </section>
       ) : (
-        <p role="status">Opening your workspace…</p>
+        <WorkspaceLoading message="Opening your workspace…" />
       )}
     </main>
+  );
+}
+
+function WorkspaceLoading({ message }: { message: string }) {
+  return (
+    <div className="workspace-loading" role="status">
+      <img
+        src={`${import.meta.env.BASE_URL}icons/studytrack-192.png`}
+        alt=""
+        width={64}
+        height={64}
+      />
+      <p>{message}</p>
+      <div className="workspace-loading-dots" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+      </div>
+    </div>
   );
 }

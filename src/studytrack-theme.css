@@ -6,6 +6,58 @@
   font-display: swap;
 }
 
+.workspace-loading {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 20px;
+  color: var(--st-text);
+  text-align: center;
+}
+
+.workspace-loading img {
+  border: 2px solid var(--outline);
+  border-radius: var(--st-radius-panel);
+  box-shadow: var(--study-shadow);
+}
+
+.workspace-loading p {
+  margin: 0;
+  font-weight: 600;
+}
+
+.workspace-loading-dots {
+  display: flex;
+  gap: 8px;
+}
+
+.workspace-loading-dots span {
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--outline);
+  border-radius: 50%;
+  background: var(--lavender);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-loading-dots span {
+    animation: workspace-loading-bounce 1s ease-in-out infinite;
+  }
+
+  .workspace-loading-dots span:nth-child(2) {
+    animation-delay: 120ms;
+  }
+
+  .workspace-loading-dots span:nth-child(3) {
+    animation-delay: 240ms;
+  }
+}
+
+@keyframes workspace-loading-bounce {
+  0%, 70%, 100% { transform: translateY(0); }
+  35% { transform: translateY(-5px); }
+}
+
 :root {
   --paper: #f5f2f0;
   --chalk: #fafaf9;
