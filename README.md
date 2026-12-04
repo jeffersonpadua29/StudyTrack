@@ -1,85 +1,65 @@
-﻿# StudyTrack
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jeffersonpadua29/StudyTrack/redesign/src/assets/studytrack-logo-dark.png" />
+    <img src="https://raw.githubusercontent.com/jeffersonpadua29/StudyTrack/redesign/src/assets/studytrack-logo.png" alt="StudyTrack" width="320" />
+  </picture>
+</p>
 
-StudyTrack is a React and Vite student workspace. The frontend uses TypeScript and Tailwind CSS. The hosted tutor function uses JavaScript.
-Use Node 22.13+ or 24+. Install the project dependencies with `npm.cmd ci`.
+# StudyTrack
 
-Without Firebase configuration, the app opens a browser-local demo. Choose **Student support** from the overview or sidebar to try a bilingual example quiz, build a plan, browse resources, or customize your companion.
+This README describes the current application on the [redesign branch](https://github.com/jeffersonpadua29/StudyTrack/tree/redesign).
 
-## 1. Set up the Firebase login
+StudyTrack is a web application that helps college and university students organize coursework, plan study time, collaborate with classmates, and manage everyday expenses. It combines a personal workspace, shared classes, and AI-assisted study tools, with English and Filipino tutoring and budgeting in Philippine pesos.
 
-1. In the [Firebase Console](https://console.firebase.google.com/), create or select a project. Open **Project settings → General → Your apps** and register a **Web** app.
-2. Open **Authentication → Sign-in method**. Enable **Email/Password** and **Google**. Select a project support email when enabling Google. [Firebase email/password setup](https://firebase.google.com/docs/auth/web/password-auth) and [Google sign-in setup](https://firebase.google.com/docs/auth/web/google-signin).
-3. Open **Authentication → Settings → Authorized domains**. Add `localhost` for testing and your production hostname when you deploy. Use `http://localhost:5173` locally with the command below.
-4. Create `.env.local` by copying [.env.example](.env.example). In that file, fill in these values from the Firebase web app configuration:
+## System background
 
-   ```powershell
-   Copy-Item .env.example .env.local
-   ```
+A student's day can start with an assignment in a class chat, continue with notes in a separate app, and end with a study plan written in a notebook. When deadlines, notes, and schedules are scattered, it takes extra work just to decide what to do next. StudyTrack was built around that decision. The dashboard shows what is due and what is scheduled, while the rest of the workspace lets students act on that information.
 
-   ```dotenv
-   VITE_FIREBASE_API_KEY=your-firebase-api-key
-   VITE_FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com
-   VITE_FIREBASE_PROJECT_ID=your-firebase-project-id
-   VITE_FIREBASE_APP_ID=your-firebase-web-app-id
-   ```
+The system aims to help students prioritize coursework, make realistic study plans, find support when they get stuck, and track their expenses throughout the month.
 
-5. Run `npm.cmd run dev -- --host localhost` and open the localhost URL Vite prints. Try **Create an account** or **Continue with Google**. Firebase lists successful sign-ins under **Authentication → Users**. With only Firebase configured, StudyTrack confirms sign-in and shows that the workspace database needs setup.
+## Problems StudyTrack addresses
 
-## 2. Establish the Supabase Postgres database
+| Student problem                                                     | How StudyTrack helps                                                                                                                                                                                                                |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Deadlines are scattered across classes.**                         | **My Work** brings personal tasks and shared class requirements into one list. The dashboard shows upcoming deadlines and completion progress.                                                                                      |
+| **It’s hard to make time to study and stick to the plan.**          | The **Study Planner** shows sessions on a calendar, checks for overlaps, and suggests review sessions. The **Focus Timer** supports timed study and breaks.                                                                         |
+| **Class materials are hard to find in a group chat.**               | **Shared Classes** group requirements, notes, and announcements. Invitation codes, join approvals, and member roles help manage class access. Students can also save personal notes and share a copy with a class.                  |
+| **Students need extra practice or an explanation they can follow.** | The **Gemini Tutor** explains lessons, summarizes notes, and generates quizzes in English or Filipino. **Pip**, a customizable study pet, gives reminders, helps draft study plans, asks practice questions, and plays focus music. |
+| **Students can lose track of allowance and expenses.**              | **Student Budget** records income and expenses in Philippine pesos, tracks spending by category, and shows how much remains under a monthly limit.                                                                                  |
+| **Support resources can be difficult to locate.**                   | **Student Support** includes well-being check-ins and a directory of academic, scholarship, and student assistance resources.                                                                                                       |
 
-1. Create or select a project in the [Supabase Dashboard](https://supabase.com/dashboard). Install the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) and run these commands from the StudyTrack folder. The project ref is the identifier in your Supabase dashboard URL.
+## Tech stack
 
-   ```powershell
-   supabase login
-   supabase link --project-ref YOUR_SUPABASE_PROJECT_REF
-   supabase db push
-   ```
+| Layer                            | Technologies                                                       | Role in StudyTrack                                                                                                                                                   |
+| -------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Frontend                         | React, TypeScript, Vite, React Router                              | Builds the web interface, checks types, bundles the app, and handles navigation.                                                                                     |
+| UI                               | Tailwind CSS, custom CSS, Lucide, Geist, Gasoek One                | Provides responsive layouts, icons, typography, and light and dark themes.                                                                                           |
+| Authentication                   | Firebase Authentication                                            | Handles Google and email/password sign-in, sends email verification links, and issues ID tokens.                                                                     |
+| Backend and database             | Supabase Edge Functions, PostgreSQL, SQL migrations, `jose`        | Verifies Firebase ID tokens, enforces workspace and class access, and stores data for signed-in users.                                                               |
+| AI and music                     | Google Gemini API, YouTube Data API v3, YouTube embeds, HTML audio | Powers the tutor and Pip's conversational study help. Optional YouTube search finds tracks by title or artist, and the bundled focus track plays through HTML audio. |
+| Document import                  | PDF.js and browser file APIs                                       | Extracts text from selectable PDFs and reads TXT and Markdown files in the browser.                                                                                  |
+| Local and installable experience | Browser local storage, Web App Manifest, service worker            | Saves demo data locally, supports app installation, and provides an offline fallback page.                                                                           |
+| Testing and tooling              | Node.js test runner, `tsx`, TypeScript compiler, Prettier          | Tests routes and core workflows, checks types, and formats source files.                                                                                             |
 
-2. Copy the Supabase project URL and **publishable key** from the project's **Connect** dialog into the same `.env.local` file.
+## How it works
 
-   ```dotenv
-   VITE_SUPABASE_URL=https://YOUR_SUPABASE_PROJECT_REF.supabase.co
-   VITE_SUPABASE_PUBLISHABLE_KEY=your-supabase-publishable-key
-   ```
+1. **Sign in.** Firebase handles authentication. Email/password registration stays pending until the student opens the verification link.
+2. **Open a workspace.** The browser sends a Firebase ID token to Supabase Edge Functions. The functions verify the token before accessing personal workspace data or checking class permissions.
+3. **Save and sync.** PostgreSQL stores signed-in workspace data. Revision checks and merge logic help reconcile edits from two devices. With no Firebase configuration, the demo stores its data in the browser.
+4. **Request study help.** StudyTrack extracts file text locally. When a student submits study material, the tutor sends the submitted text to Gemini through a server-side function that applies a per-account request limit.
 
-3. Set the Firebase project ID as a Supabase Edge Function secret. Match it exactly to `VITE_FIREBASE_PROJECT_ID`. Deploy the workspace function, which verifies Firebase tokens on the server before accessing Postgres.
+## Run locally
 
-   ```powershell
-   supabase secrets set FIREBASE_PROJECT_ID=YOUR_FIREBASE_PROJECT_ID
-   supabase functions deploy student-workspace
-   ```
+From the project folder on Windows, run the following commands.
 
-4. Restart Vite, sign in, and create a task. Edit it, reload, and confirm the edit persists, then delete it and reload again. Sign in from another browser with the same account to verify sync. A second account should have its own workspace. The initial Firebase sign-in creates a row in `firebase_student_workspaces` when the app connects to Supabase. Browser demo data and any older Supabase Auth workspaces require a separate migration if you want to move them.
+```powershell
+npm.cmd ci
+npm.cmd run dev
+```
 
-## 3. Enable shared classes
+Open the local URL printed by Vite. The demo works without cloud credentials. Use [.env.example](.env.example) for the browser-side Firebase and Supabase settings if you want to connect a cloud workspace. Store private Gemini and YouTube API keys in Supabase Edge Function secrets.
 
-After applying the shared classes migration, deploy the class service with `supabase functions deploy study-classes`. The Firebase project setting used by the workspace function also applies here.
-
-In **My classes**, create a class with a name and optional description. The creator is the admin and can copy the generated invitation code. A second student can choose **Join class**, enter that code, and wait for approval. The admin reviews requests in **Members**. Approved students can refresh **My classes** to see the class. The opt-in **Leaderboard** tab ranks on-time first completions for the current week within that class.
-
-Classes previously created as private workspace records remain available in **Private workspace classes**. New shared classes use the approval flow.
-
-After applying the workspace expansion migration, approved members can post notes under **Shared notes** and admins can publish **Announcements**. **Class settings → Delete class** hides the class and disables its invitation code. The admin can restore it from **My classes → Deleted classes**.
-
-**Personal Space → My Work** includes approved class assignments. **My Notes** stays private and can publish a copy to a class. Visible class screens and work lists check for changes every six seconds. An idle personal workspace checks every ten seconds. Updates also resume when the tab becomes visible or the connection returns.
-
-## 4. Enable the AI tutor
-
-Set `OPENAI_API_KEY` under **Supabase → Edge Functions → Secrets**. Optionally set `OPENAI_MODEL` to a model that supports structured outputs, then run `supabase functions deploy study-tutor`. Try an explanation or quiz from **Student support**. Keep the OpenAI key and Supabase service-role key on the server.
-
-For static hosting, build with the public Vite environment variables set, serve `dist/` over HTTPS, and rewrite unknown application paths to `index.html`.
-
-## Data and feature behavior
-
-- Deploy `study-profile` after the profile storage migration to enable 5 MB JPG, PNG, or WebP avatars and school/course suggestions. Avatar links can be viewed by anyone who has the URL. Typed school and course names save to the student's profile and enter the suggestion catalog as unapproved entries. The starting Philippine school catalog is a sample of institutions from the [CHED directory](https://heida.ched.gov.ph/hei-directory).
-
-- Firebase handles sign-in. Supabase Edge Functions verify Firebase ID tokens and use the verified project and user IDs to scope database operations. Postgres row-level security is enabled and direct browser roles have no access to workspace or class tables. Personal tasks, notes, and study sessions persist in a versioned document per account. New shared classes, memberships, join requests, requirements, and per-student progress use their own Postgres tables.
-- The tutor explains lessons, summarizes notes, and generates practice quizzes in English or Filipino. It accepts pasted text, saved notes, and text extracted from PDF, TXT, or Markdown. Files are read locally. Only the text the student submits is sent to the tutor. PDFs must contain selectable text. Limits are 10 MB, 60 PDF pages, 30,000 characters per request, and 15 AI requests per account per UTC day.
-- Suggested study sessions fit around existing sessions, account study limits, preferred start time, and deadlines. Students can preview and save sessions to the existing planner, where they can edit or delete them.
-- Quiz progress reports scores by topic and marks topics below 70% after two attempts. Resource links lead to official providers, and students can search by category or keyword. Well-being check-ins suggest support options without saving responses. Companion name and character preferences are saved.
-
-## Account passwords and Pip music search
-
-Set the Firebase Authentication password policy to **Require**, with a minimum of 12 characters and uppercase, lowercase, numeric, and non-alphanumeric requirements. Firebase then enforces the same rules for password resets and API clients.
-
-For in-app song results, enable YouTube Data API v3 and set its server key as `YOUTUBE_API_KEY` in Supabase Edge Function secrets, then deploy `study-music`. Pip can open YouTube search and play supported YouTube links before that service is configured.
+```powershell
+npm.cmd test
+npm.cmd run build
+```
