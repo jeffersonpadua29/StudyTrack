@@ -7,6 +7,7 @@ import {
   NotebookPen,
   Sparkles,
   Upload,
+  X,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useApp } from "../state/AppContext";
@@ -142,6 +143,18 @@ export default function Tutor({ practice = "" }: { practice?: string }) {
         ? "Only the first 30,000 characters were added. You can edit the text below."
         : "The file text is now in Study material. Review or edit it before sending.",
     );
+  }
+
+  function removeSource() {
+    const importedTopic = sourceName
+      .replace(/\.(pdf|txt|md)$/i, "")
+      .slice(0, 60);
+    if (subject === importedTopic) setSubject("");
+    setSourceName("");
+    setText("");
+    setError("");
+    setNotice("Study material removed.");
+    materialField.current?.focus();
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -389,10 +402,19 @@ export default function Tutor({ practice = "" }: { practice?: string }) {
               </div>
             </details>
             {sourceName && (
-              <p className="tutor-source">
-                <FileText size={15} aria-hidden="true" />{" "}
+              <div className="tutor-source">
+                <FileText size={15} aria-hidden="true" />
                 <span>{sourceName}</span>
-              </p>
+                <button
+                  type="button"
+                  className="btn small"
+                  aria-label={`Remove ${sourceName}`}
+                  onClick={removeSource}
+                >
+                  <X size={15} aria-hidden="true" />
+                  Remove
+                </button>
+              </div>
             )}
             <label>
               {mode === "explain" && !sourceName

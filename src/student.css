@@ -172,9 +172,16 @@
 .tutor-source {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   overflow-wrap: anywhere;
   font-weight: 600;
+}
+.tutor-source > span {
+  flex: 1;
+  min-width: 0;
+}
+.tutor-source > :is(svg, button) {
+  flex: none;
 }
 .tutor-count {
   margin-top: -10px;
