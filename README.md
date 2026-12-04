@@ -63,6 +63,15 @@ After applying the workspace expansion migration, approved members can post note
 
 **Personal Space → My Work** includes approved class assignments. **My Notes** stays private and can publish a copy to a class. Visible class screens and work lists check for changes every six seconds. An idle personal workspace checks every ten seconds. Updates also resume when the tab becomes visible or the connection returns.
 
+### Enable six-digit signup verification
+
+1. Verify a sending domain in [Resend](https://resend.com/docs/dashboard/domains/introduction) and create a sending API key.
+2. In the same Google Cloud project as Firebase Auth, create a service account with permission to generate Firebase Auth verification actions (`firebaseauth.users.sendEmail`) and create its JSON key.
+3. In **Supabase → Edge Functions → Secrets**, set `RESEND_API_KEY`, `VERIFICATION_EMAIL_FROM` (an address on the verified domain), `FIREBASE_VERIFICATION_SERVICE_ACCOUNT` (the service account JSON), and `EMAIL_VERIFICATION_SECRET` (a random 32-byte secret). Set `FIREBASE_PROJECT_ID` as above. Keep these values out of the frontend and repository. Generate a random secret locally with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`.
+4. Apply the linked database migrations with `npx.cmd supabase db push` and deploy with `npx.cmd supabase functions deploy verify-email` before publishing the updated frontend. Test with a new email/password account.
+
+Signups receive a six-digit code that expires in 10 minutes. Codes can be requested once per minute, up to five per email per 24-hour window, with five attempts per code. Google sign-in and Firebase password-reset emails are unchanged.
+
 ## 4. Enable the AI tutor
 
 Create a [Gemini API key in Google AI Studio](https://aistudio.google.com/apikey) and save it as `GEMINI_API_KEY` under **Supabase → Edge Functions → Secrets**. The tutor defaults to `gemini-3.1-flash-lite`. Optionally set `GEMINI_MODEL` to another Gemini model that supports structured output. Run `supabase functions deploy study-tutor`, then try an explanation or quiz from **Student support**. Keep the Gemini API key and Supabase service-role key on the server. Google Gemini processes the lesson text submitted to the tutor.

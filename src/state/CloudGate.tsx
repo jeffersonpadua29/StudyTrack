@@ -4,7 +4,6 @@ import { acceptsPassword } from "../lib/password";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   createUserWithEmailAndPassword,
-  sendEmailVerification,
   checkActionCode,
   applyActionCode,
   ActionCodeOperation,
@@ -17,11 +16,17 @@ import {
   type User,
 } from "@firebase/auth";
 import AuthPreview from "../components/AuthPreview";
-import googleSignInLogo from "../assets/google-sign-in.png";
 import BrandLogo from "../components/BrandLogo";
+import googleSignInLogo from "../assets/google-sign-in.png";
 import { Field } from "../components/ui";
 import { AppProvider } from "./AppContext";
-import { cloud, loadWorkspace, saveWorkspace } from "../services/cloud";
+import {
+  AccountFunctionError,
+  cloud,
+  invokeAccountFunction,
+  loadWorkspace,
+  saveWorkspace,
+} from "../services/cloud";
 import {
   firebaseAuth,
   signOutAccount,
@@ -35,6 +40,10 @@ export default function CloudGate({ children }: { children: ReactNode }) {
 
 function AccountGate({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null | undefined>();
+  const [deliveryError, setDeliveryError] = useState<{
+    uid: string;
+    message: string;
+  }>();
   useEffect(() => onAuthStateChanged(firebaseAuth!, setUser), []);
 
   if (user === undefined) {
@@ -44,9 +53,15 @@ function AccountGate({ children }: { children: ReactNode }) {
       </main>
     );
   }
-  if (!user) return <FirebaseLogin />;
+  if (!user) return <FirebaseLogin onCodeDeliveryError={setDeliveryError} />;
   return (
-    <VerifiedAccount key={user.uid} user={user}>
+    <VerifiedAccount
+      key={user.uid}
+      user={user}
+      deliveryError={
+        deliveryError?.uid === user.uid ? deliveryError.message : ""
+      }
+    >
       {children}
     </VerifiedAccount>
   );
@@ -55,13 +70,15 @@ function AccountGate({ children }: { children: ReactNode }) {
 function VerifiedAccount({
   user,
   children,
+  deliveryError,
 }: {
   user: User;
   children: ReactNode;
+  deliveryError: string;
 }) {
   const [verified, setVerified] = useState(user.emailVerified);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState<string>();
   const needsVerification = hasPassword(user) && !verified;
 
   useEffect(() => {
@@ -90,30 +107,34 @@ function VerifiedAccount({
     setMessage("");
     try {
       if (input === undefined) {
-        await sendEmailVerification(user);
-        setMessage("Verification email sent. Check your inbox or spam folder.");
+        await invokeAccountFunction(
+          "verify-email",
+          { action: "send" },
+          user.uid,
+        );
+        setMessage("Verification code sent. Check your inbox or spam folder.");
         return;
       }
-      const code = /^https?:/i.test(input)
-        ? new URL(input).searchParams.get("oobCode")
-        : input;
-      if (!code) {
-        setMessage(
-          "Enter a verification code or paste the link from your email.",
-        );
+      if (!/^\d{6}$/.test(input)) {
+        setMessage("Enter the six-digit code from your email.");
         return;
       }
       await reload(user);
       if (!user.emailVerified) {
-        const action = await checkActionCode(firebaseAuth!, code);
-        if (
-          action.operation !== ActionCodeOperation.VERIFY_EMAIL ||
-          action.data.email?.toLowerCase() !== user.email?.toLowerCase()
-        ) {
-          setMessage("That verification code does not match this account.");
-          return;
+        const { actionCode } = await invokeAccountFunction<{
+          actionCode?: string;
+        }>("verify-email", { action: "verify", code: input }, user.uid);
+        if (actionCode) {
+          const action = await checkActionCode(firebaseAuth!, actionCode);
+          if (
+            action.operation !== ActionCodeOperation.VERIFY_EMAIL ||
+            action.data.email?.toLowerCase() !== user.email?.toLowerCase()
+          ) {
+            setMessage("That verification code does not match this account.");
+            return;
+          }
+          await applyActionCode(firebaseAuth!, actionCode);
         }
-        await applyActionCode(firebaseAuth!, code);
         await reload(user);
       }
       await user.getIdToken(true);
@@ -138,8 +159,7 @@ function VerifiedAccount({
           <header>
             <h1 id="verification-heading">Verify your email</h1>
             <p>
-              Open the email sent to <strong>{user.email}</strong> to verify
-              your account, or paste the link below.
+              Enter the six-digit code sent to <strong>{user.email}</strong>.
             </p>
           </header>
           <form
@@ -155,24 +175,25 @@ function VerifiedAccount({
           >
             <Field
               label="Verification code"
-              hint="Paste to verify, or type your code and press Enter."
+              hint="The code expires after 10 minutes."
             >
               <input
                 name="verification"
                 required
-                maxLength={4096}
+                maxLength={6}
+                minLength={6}
+                pattern="[0-9]{6}"
+                inputMode="numeric"
                 autoComplete="one-time-code"
                 autoCapitalize="none"
                 spellCheck={false}
                 readOnly={busy}
                 enterKeyHint="go"
-                onPaste={(event) => {
-                  const value = event.clipboardData.getData("text").trim();
-                  if (!value || value.length > 4096) return;
-                  void run(value);
-                }}
               />
             </Field>
+            <button type="submit" className="btn primary" disabled={busy}>
+              Verify email
+            </button>
             <div className="verification-actions">
               <button
                 type="button"
@@ -180,7 +201,7 @@ function VerifiedAccount({
                 disabled={busy}
                 onClick={() => void run()}
               >
-                Resend verification
+                Send a new code
               </button>
               <button
                 type="button"
@@ -195,9 +216,9 @@ function VerifiedAccount({
                 Sign out
               </button>
             </div>
-            {(busy || message) && (
+            {(busy || (message ?? deliveryError)) && (
               <p className="verification-status" role="status">
-                {message || "Please wait..."}
+                {busy ? "Please wait..." : (message ?? deliveryError)}
               </p>
             )}
           </form>
@@ -212,7 +233,11 @@ function VerifiedAccount({
   );
 }
 
-function FirebaseLogin() {
+function FirebaseLogin({
+  onCodeDeliveryError,
+}: {
+  onCodeDeliveryError: (failure: { uid: string; message: string }) => void;
+}) {
   const [mode, setMode] = useState<"login" | "register" | "reset">("login");
   const [email, setEmail] = useState("");
   const [registrationPassword, setRegistrationPassword] = useState("");
@@ -280,7 +305,15 @@ function FirebaseLogin() {
           email.trim(),
           password,
         );
-        await sendEmailVerification(user);
+        try {
+          await invokeAccountFunction(
+            "verify-email",
+            { action: "send" },
+            user.uid,
+          );
+        } catch (failure) {
+          onCodeDeliveryError({ uid: user.uid, message: authError(failure) });
+        }
       } else {
         await signInWithEmailAndPassword(auth, email.trim(), password);
       }
@@ -468,6 +501,11 @@ function errorCode(failure: unknown) {
 }
 
 function authError(failure: unknown) {
+  if (failure instanceof AccountFunctionError) {
+    if (failure.status === 404)
+      return "Email code delivery has not been deployed yet.";
+    return failure.message;
+  }
   switch (errorCode(failure)) {
     case "auth/invalid-credential":
       return "That email or password didn't match. Check your details or reset your password.";
@@ -484,7 +522,7 @@ function authError(failure: unknown) {
       return "This sign-in method hasn't been enabled in Firebase.";
     case "auth/invalid-action-code":
     case "auth/expired-action-code":
-      return "This verification link or code is invalid or expired. Request a new email.";
+      return "This verification code is invalid or expired. Request a new code.";
     case "auth/popup-closed-by-user":
       return "The Google sign-in window was closed. You can try again.";
     case "auth/popup-blocked":
@@ -583,7 +621,10 @@ function CloudWorkspace({
           <BrandLogo />
           <h1>Complete your student profile</h1>
           <p>These details appear in your StudyTrack profile settings.</p>
-          <Field label="Account email" hint="This is the email you signed in with.">
+          <Field
+            label="Account email"
+            hint="This is the email you signed in with."
+          >
             <span className="locked-account-email">
               <input
                 type="email"

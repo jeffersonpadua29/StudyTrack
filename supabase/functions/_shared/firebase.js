@@ -29,6 +29,13 @@ export function databaseAdmin() {
 }
 
 export async function firebaseStudent(request) {
+  const account = await firebaseAccount(request);
+  if (!account || (account.provider === "password" && !account.emailVerified))
+    return null;
+  return { id: account.id, projectId: account.projectId };
+}
+
+export async function firebaseAccount(request) {
   const projectId = Deno.env.get("FIREBASE_PROJECT_ID");
   const token = request.headers
     .get("Authorization")
@@ -44,8 +51,6 @@ export async function firebaseStudent(request) {
     const now = Math.floor(Date.now() / 1000);
     if (
       !protectedHeader.kid ||
-      (payload.firebase?.sign_in_provider === "password" &&
-        payload.email_verified !== true) ||
       !payload.sub ||
       payload.sub.length > 128 ||
       typeof payload.iat !== "number" ||
@@ -54,7 +59,13 @@ export async function firebaseStudent(request) {
       payload.auth_time > now + 5
     )
       return null;
-    return { id: payload.sub, projectId };
+    return {
+      id: payload.sub,
+      projectId,
+      email: typeof payload.email === "string" ? payload.email : "",
+      emailVerified: payload.email_verified === true,
+      provider: payload.firebase?.sign_in_provider,
+    };
   } catch {
     return null;
   }

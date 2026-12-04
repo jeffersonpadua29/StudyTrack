@@ -1,5 +1,9 @@
 project_id = "studytrack"
 
+[functions.verify-email]
+entrypoint = "./functions/verify-email/index.js"
+verify_jwt = false
+
 [functions.study-tutor]
 entrypoint = "./functions/study-tutor/index.js"
 verify_jwt = false
