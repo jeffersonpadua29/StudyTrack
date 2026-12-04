@@ -35,20 +35,23 @@ export async function invokeAccountFunction<T>(
   if (!user || (userId && userId !== user.uid))
     throw new Error("Sign in to your StudyTrack account again.");
   const token = await user.getIdToken();
-  const { data, error } = await cloud.functions.invoke<T>(name, {
-    headers: { Authorization: `Bearer ${token}` },
-    ...(body ? { body } : { method: "GET" }),
-  });
-  if (error) {
-    const response = "context" in error ? error.context : undefined;
-    const detail =
-      response instanceof Response
-        ? await response.json().catch(() => null)
-        : null;
+  const response = await fetch(
+    `/api/account?${new URLSearchParams({ service: name })}`,
+    {
+      method: body ? "POST" : "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(body ? { "Content-Type": "application/json" } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    },
+  );
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
     throw new AccountFunctionError(
-      detail?.error ||
+      data?.error ||
         "The online service could not be reached. Please try again.",
-      response instanceof Response ? response.status : undefined,
+      response.status,
     );
   }
   if (!data) throw new Error("The online service returned an empty response.");
