@@ -2,6 +2,14 @@ node_modules/
 dist/
 *.tsbuildinfo
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*-firebase-adminsdk-*.json
+service-account*.json
+/StudyTrack Project Documentation.docx
+/design-system/studytrack/MASTER.md
 supabase/.temp/
