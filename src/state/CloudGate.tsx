@@ -159,7 +159,7 @@ function VerifiedAccount({
           <header>
             <h1 id="verification-heading">Verify your email</h1>
             <p>
-              Enter the six-digit code sent to <strong>{user.email}</strong>.
+              Enter the six-digit code for <strong>{user.email}</strong> to finish signing up.
             </p>
           </header>
           <form
@@ -272,10 +272,14 @@ function FirebaseLogin({
     try {
       await action();
     } catch (failure) {
-      setExistingEmail(
-        isRegister && errorCode(failure) === "auth/email-already-in-use",
+      const hasSignupRecord =
+        isRegister && errorCode(failure) === "auth/email-already-in-use";
+      setExistingEmail(hasSignupRecord);
+      setError(
+        hasSignupRecord
+          ? "This email was already used to start signing up. Sign in to continue. If verification is pending, you can request a new code."
+          : authError(failure),
       );
-      setError(authError(failure));
     } finally {
       setBusy(false);
     }
@@ -453,7 +457,7 @@ function FirebaseLogin({
                 className="btn"
                 onClick={() => changeMode("login")}
               >
-                Sign in with this email
+                Sign in to continue
               </button>
               <button
                 type="button"
