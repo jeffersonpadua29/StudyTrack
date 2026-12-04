@@ -32,9 +32,10 @@ The system aims to help students prioritize coursework, make realistic study pla
 
 | Layer                            | Technologies                                                       | Role in StudyTrack                                                                                                                                                   |
 | -------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Frontend                         | React, TypeScript, Vite, React Router                              | Builds the web interface, checks types, bundles the app, and handles navigation.                                                                                     |
+| Frontend                         | React.js, TypeScript, Vite, React Router                           | Builds the web interface, checks types, bundles the app, and handles navigation.                                                                                      |
 | UI                               | Tailwind CSS, custom CSS, Lucide, Geist, Gasoek One                | Provides responsive layouts, icons, typography, and light and dark themes.                                                                                           |
 | Authentication                   | Firebase Authentication                                            | Handles Google and email/password sign-in, sends email verification links, and issues ID tokens.                                                                     |
+| API                              | Node.js, Express.js                                                | Runs `/api/account` for workspace, class, profile, tutor, and music requests.                                                                                         |
 | Backend and database             | Supabase Edge Functions, PostgreSQL, SQL migrations, `jose`        | Verifies Firebase ID tokens, enforces workspace and class access, and stores data for signed-in users.                                                               |
 | AI and music                     | Google Gemini API, YouTube Data API v3, YouTube embeds, HTML audio | Powers the tutor and Pip's conversational study help. Optional YouTube search finds tracks by title or artist, and the bundled focus track plays through HTML audio. |
 | Document import                  | PDF.js and browser file APIs                                       | Extracts text from selectable PDFs and reads TXT and Markdown files in the browser.                                                                                  |
@@ -44,7 +45,7 @@ The system aims to help students prioritize coursework, make realistic study pla
 ## How it works
 
 1. **Sign in.** Firebase handles authentication. Email/password registration stays pending until the student opens the verification link.
-2. **Open a workspace.** The browser sends a Firebase ID token to Supabase Edge Functions. The functions verify the token before accessing personal workspace data or checking class permissions.
+2. **Open a workspace.** The browser sends a Firebase ID token to the Express API. Express forwards it to the matching Supabase Edge Function, which verifies the token before accessing personal workspace data or checking class permissions.
 3. **Save and sync.** PostgreSQL stores signed-in workspace data. Revision checks and merge logic help reconcile edits from two devices. With no Firebase configuration, the demo stores its data in the browser.
 4. **Request study help.** StudyTrack extracts file text locally. When a student submits study material, the tutor sends the submitted text to Gemini through a server-side function that applies a per-account request limit.
 
@@ -57,7 +58,9 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Open the local URL printed by Vite. The demo works without cloud credentials. Use [.env.example](.env.example) for the browser-side Firebase and Supabase settings if you want to connect a cloud workspace. Store private Gemini and YouTube API keys in Supabase Edge Function secrets.
+Open the local URL printed by Vite. It serves both the React app and the Express API. The demo works without cloud credentials. To connect a cloud workspace, copy [.env.example](.env.example) to `.env.local` and fill in the Firebase and Supabase settings.
+
+On Vercel, set the same variables in the project environment. The Express function uses `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` at runtime. Store private Gemini and YouTube API keys in Supabase Edge Function secrets.
 
 ```powershell
 npm.cmd test
