@@ -4,12 +4,10 @@ import { acceptsPassword } from "../lib/password";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   createUserWithEmailAndPassword,
-  checkActionCode,
-  applyActionCode,
-  ActionCodeOperation,
   reload,
   GoogleAuthProvider,
   onAuthStateChanged,
+  sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
@@ -20,13 +18,7 @@ import BrandLogo from "../components/BrandLogo";
 import googleSignInLogo from "../assets/google-sign-in.png";
 import { Field } from "../components/ui";
 import { AppProvider } from "./AppContext";
-import {
-  AccountFunctionError,
-  cloud,
-  invokeAccountFunction,
-  loadWorkspace,
-  saveWorkspace,
-} from "../services/cloud";
+import { cloud, loadWorkspace, saveWorkspace } from "../services/cloud";
 import {
   firebaseAuth,
   signOutAccount,
@@ -53,7 +45,8 @@ function AccountGate({ children }: { children: ReactNode }) {
       </main>
     );
   }
-  if (!user) return <FirebaseLogin onCodeDeliveryError={setDeliveryError} />;
+  if (!user)
+    return <FirebaseLogin onVerificationDeliveryError={setDeliveryError} />;
   return (
     <VerifiedAccount
       key={user.uid}
@@ -91,7 +84,7 @@ function VerifiedAccount({
         await user.getIdToken(true);
         if (active) setVerified(true);
       } catch {
-        // The code and resend controls remain available if this check fails.
+        // The manual verification check remains available.
       }
     }
     window.addEventListener("focus", checkInboxVerification);
@@ -101,46 +94,21 @@ function VerifiedAccount({
     };
   }, [busy, needsVerification, user]);
 
-  async function run(input?: string) {
+  async function run(action: "resend" | "check") {
     if (busy) return;
     setBusy(true);
     setMessage("");
     try {
-      if (input === undefined) {
-        await invokeAccountFunction(
-          "verify-email",
-          { action: "send" },
-          user.uid,
-        );
-        setMessage("Verification code sent. Check your inbox or spam folder.");
-        return;
-      }
-      if (!/^\d{6}$/.test(input)) {
-        setMessage("Enter the six-digit code from your email.");
-        return;
-      }
       await reload(user);
-      if (!user.emailVerified) {
-        const { actionCode } = await invokeAccountFunction<{
-          actionCode?: string;
-        }>("verify-email", { action: "verify", code: input }, user.uid);
-        if (actionCode) {
-          const action = await checkActionCode(firebaseAuth!, actionCode);
-          if (
-            action.operation !== ActionCodeOperation.VERIFY_EMAIL ||
-            action.data.email?.toLowerCase() !== user.email?.toLowerCase()
-          ) {
-            setMessage("That verification code does not match this account.");
-            return;
-          }
-          await applyActionCode(firebaseAuth!, actionCode);
-        }
-        await reload(user);
+      if (user.emailVerified) {
+        await user.getIdToken(true);
+        setVerified(true);
+      } else if (action === "resend") {
+        await sendEmailVerification(user);
+        setMessage("Verification email sent. Check your inbox or spam folder.");
+      } else {
+        setMessage("Open the verification link in your email, then try again.");
       }
-      await user.getIdToken(true);
-      setVerified(user.emailVerified);
-      if (!user.emailVerified)
-        setMessage("Email verification is still pending.");
     } catch (failure) {
       setMessage(authError(failure));
     } finally {
@@ -157,51 +125,29 @@ function VerifiedAccount({
         >
           <BrandLogo />
           <header>
-            <h1 id="verification-heading">Verify your email</h1>
+            <h1 id="verification-heading">Check your email</h1>
             <p>
-              Enter the six-digit code for <strong>{user.email}</strong> to finish signing up.
+              Open the verification link sent to <strong>{user.email}</strong>{" "}
+              to finish signing up.
             </p>
           </header>
-          <form
-            className="verification-form"
-            aria-busy={busy}
-            onSubmit={(event) => {
-              event.preventDefault();
-              const value = String(
-                new FormData(event.currentTarget).get("verification"),
-              ).trim();
-              if (value) void run(value);
-            }}
-          >
-            <Field
-              label="Verification code"
-              hint="The code expires after 10 minutes."
+          <div className="verification-form" aria-busy={busy}>
+            <button
+              type="button"
+              className="btn primary"
+              disabled={busy}
+              onClick={() => void run("check")}
             >
-              <input
-                name="verification"
-                required
-                maxLength={6}
-                minLength={6}
-                pattern="[0-9]{6}"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                autoCapitalize="none"
-                spellCheck={false}
-                readOnly={busy}
-                enterKeyHint="go"
-              />
-            </Field>
-            <button type="submit" className="btn primary" disabled={busy}>
-              Verify email
+              I’ve verified my email
             </button>
             <div className="verification-actions">
               <button
                 type="button"
                 className="text-link"
                 disabled={busy}
-                onClick={() => void run()}
+                onClick={() => void run("resend")}
               >
-                Send a new code
+                Resend verification email
               </button>
               <button
                 type="button"
@@ -221,7 +167,7 @@ function VerifiedAccount({
                 {busy ? "Please wait..." : (message ?? deliveryError)}
               </p>
             )}
-          </form>
+          </div>
         </section>
       </main>
     );
@@ -234,9 +180,12 @@ function VerifiedAccount({
 }
 
 function FirebaseLogin({
-  onCodeDeliveryError,
+  onVerificationDeliveryError,
 }: {
-  onCodeDeliveryError: (failure: { uid: string; message: string }) => void;
+  onVerificationDeliveryError: (failure: {
+    uid: string;
+    message: string;
+  }) => void;
 }) {
   const [mode, setMode] = useState<"login" | "register" | "reset">("login");
   const [email, setEmail] = useState("");
@@ -277,7 +226,7 @@ function FirebaseLogin({
       setExistingEmail(hasSignupRecord);
       setError(
         hasSignupRecord
-          ? "This email was already used to start signing up. Sign in to continue. If verification is pending, you can request a new code."
+          ? "This email was already used to start signing up. Sign in to continue. If verification is pending, you can resend the verification email."
           : authError(failure),
       );
     } finally {
@@ -310,13 +259,12 @@ function FirebaseLogin({
           password,
         );
         try {
-          await invokeAccountFunction(
-            "verify-email",
-            { action: "send" },
-            user.uid,
-          );
+          await sendEmailVerification(user);
         } catch (failure) {
-          onCodeDeliveryError({ uid: user.uid, message: authError(failure) });
+          onVerificationDeliveryError({
+            uid: user.uid,
+            message: authError(failure),
+          });
         }
       } else {
         await signInWithEmailAndPassword(auth, email.trim(), password);
@@ -505,11 +453,6 @@ function errorCode(failure: unknown) {
 }
 
 function authError(failure: unknown) {
-  if (failure instanceof AccountFunctionError) {
-    if (failure.status === 404)
-      return "Email code delivery has not been deployed yet.";
-    return failure.message;
-  }
   switch (errorCode(failure)) {
     case "auth/invalid-credential":
       return "That email or password didn't match. Check your details or reset your password.";
@@ -526,7 +469,7 @@ function authError(failure: unknown) {
       return "This sign-in method hasn't been enabled in Firebase.";
     case "auth/invalid-action-code":
     case "auth/expired-action-code":
-      return "This verification code is invalid or expired. Request a new code.";
+      return "This email link is invalid or expired. Request a new email.";
     case "auth/popup-closed-by-user":
       return "The Google sign-in window was closed. You can try again.";
     case "auth/popup-blocked":

@@ -50,7 +50,7 @@ Whether used individually as an offline-capable local workspace or connected to 
 StudyTrack follows a decoupled client-server design:
 
 1. **Frontend Client**: A single-page React + TypeScript application bundled with Vite. When cloud services are not configured, it runs in a browser-local demo mode; when connected, it synchronizes personal workspaces and shared class data in near real time.
-2. **Authentication & Verification**: Firebase Authentication manages user sign-in (Email/Password with 6-digit email verification via Resend, plus Google Sign-In) and issues short-lived ID tokens.
+2. **Authentication & Verification**: Firebase Authentication manages Google sign-in and email/password signups with email verification links. It also issues short-lived ID tokens.
 3. **Serverless API & Database**: Supabase Edge Functions verify Firebase ID tokens on every request before reading or writing to Supabase Postgres. Row-Level Security (RLS) is enforced on database tables so direct client access is restricted, and personal workspaces are stored per verified user with revision-based conflict merging.
 4. **AI & File Privacy**: Uploaded study files (PDF, TXT, Markdown) are parsed locally in the browser using `pdfjs-dist`—only the submitted lesson text is sent to the server-side tutor function, which enforces per-account daily request quotas before calling the Google Gemini API.
 
@@ -62,7 +62,7 @@ StudyTrack follows a decoupled client-server design:
 | --- | --- |
 | **Frontend** | React 19, TypeScript, Vite 6, React Router 7, Tailwind CSS 4, Lucide Icons, Geist & Gasoek One fonts |
 | **Client Utilities** | `pdfjs-dist` (local PDF text extraction), Web Service Worker & Web App Manifest (PWA) |
-| **Authentication** | Firebase Authentication (Email/Password & Google Sign-In), Resend (6-digit email verification) |
+| **Authentication** | Firebase Authentication (email/password, email verification links, and Google sign-in) |
 | **Backend & Database** | Supabase Postgres (with Row-Level Security & SQL migrations), Supabase Edge Functions (Deno / JavaScript), `jose` (JWT verification) |
 | **AI & Media Integrations** | Google Gemini API (`study-tutor` & Pip companion), YouTube Data API v3 (`study-music`, optional) |
 | **Testing & Tooling** | Node.js built-in test runner (`node --test` with `tsx`), TypeScript compiler (`tsc`), Prettier |
