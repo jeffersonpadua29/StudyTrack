@@ -710,6 +710,82 @@ progress::-webkit-progress-value {
 .dashboard-shared {
   grid-column: 1 / -1;
 }
+.student-budget {
+  grid-column: 1 / -1;
+  display: grid;
+  align-content: start;
+  gap: var(--st-space-4);
+}
+.student-budget-heading,
+.student-budget-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--st-space-3);
+}
+.student-budget-heading {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.student-budget-heading h2 {
+  margin: 0;
+  font-size: var(--st-type-section);
+}
+.student-budget-heading svg {
+  color: var(--st-accent);
+}
+.student-budget > label {
+  max-width: 15rem;
+}
+.student-budget-totals,
+.student-budget-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: var(--st-space-3);
+  margin: 0;
+}
+.student-budget-totals div {
+  border-radius: var(--st-radius-control);
+  background: var(--st-background);
+  padding: var(--st-space-3) var(--st-space-4);
+}
+.student-budget-totals div:last-child {
+  background: var(--st-accent-surface);
+}
+.student-budget-totals dt,
+.student-budget-ledger small {
+  color: var(--st-muted);
+  font-size: var(--st-type-label);
+}
+.student-budget-totals dd {
+  margin: 0.25rem 0 0;
+  font-size: var(--st-type-section);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.student-budget-ledger {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.student-budget-ledger li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--st-space-3);
+  padding-block: var(--st-space-3);
+  border-top: 1px solid var(--st-divider);
+}
+.student-budget-ledger li > div:first-child {
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.student-budget-ledger small {
+  display: block;
+}
+.student-budget button {
+  min-height: var(--st-touch-target);
+}
 .overview-classes .class-directory-card {
   min-height: auto;
 }

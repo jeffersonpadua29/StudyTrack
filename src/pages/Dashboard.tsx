@@ -26,6 +26,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import ClassCard from "../components/ClassCard";
+import StudentBudget from "../components/StudentBudget";
 import { useApp } from "../state/AppContext";
 import {
   AddTaskButton,
@@ -473,6 +474,7 @@ export default function Dashboard() {
       </section>
 
       <div className="overview-content">
+        <StudentBudget />
         <section className="panel overview-panel dashboard-deadlines">
           <SectionHeading
             title="Upcoming deadlines"

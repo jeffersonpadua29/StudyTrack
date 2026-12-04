@@ -80,7 +80,16 @@ export interface Profile {
   year: string;
   avatar: string;
 }
+export interface BudgetEntry {
+  id: string;
+  kind: "income" | "expense";
+  label: string;
+  amountInCentavos: number;
+  date: string;
+}
+
 export interface AppData {
+  budgetEntries?: BudgetEntry[];
   companion?: { name: string; character: "owl" | "cat" | "dog" };
   quizResults?: {
     id: string;

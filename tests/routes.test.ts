@@ -6,6 +6,9 @@ import { MemoryRouter } from "react-router-dom";
 import { AppProvider } from "../src/state/AppContext.tsx";
 import App from "../src/App.tsx";
 import { TaskDetails } from "../src/components/TaskDetails.tsx";
+import { createSeed } from "../src/data/seed";
+import { dateKey } from "../src/lib/dates";
+import StudentBudget from "../src/components/StudentBudget";
 
 Object.defineProperty(globalThis, "localStorage", {
   configurable: true,
@@ -14,6 +17,7 @@ Object.defineProperty(globalThis, "localStorage", {
 
 const routes = [
   ["/", "Upcoming deadlines"],
+  ["/", "Student budget"],
   ["/tasks", "See your personal tasks and class requirements together."],
   ["/planner", "Schedule study sessions and track your available time."],
   ["/support", "Try a photosynthesis example"],
@@ -50,6 +54,44 @@ function render(path: string) {
 test("all required routes render their intended screen", () => {
   for (const [path, content] of routes)
     assert.ok(render(path).includes(content), `Missing screen at ${path}`);
+});
+test("the student budget totals the selected month in Philippine pesos", () => {
+  const data = createSeed();
+  const date = dateKey();
+  data.budgetEntries = [
+    {
+      id: "income",
+      kind: "income",
+      label: "Allowance",
+      date,
+      amountInCentavos: 50000,
+    },
+    {
+      id: "expense",
+      kind: "expense",
+      label: "Lunch",
+      date,
+      amountInCentavos: 12525,
+    },
+    {
+      id: "old",
+      kind: "expense",
+      label: "Previous semester",
+      date: "2000-01-01",
+      amountInCentavos: 1000,
+    },
+  ];
+  const html = renderToString(
+    createElement(
+      AppProvider,
+      { online: { data, userId: "student", revision: "r1" } },
+      createElement(StudentBudget),
+    ),
+  );
+  assert.match(html, /₱500\.00/);
+  assert.match(html, /₱125\.25/);
+  assert.match(html, /₱374\.75/);
+  assert.doesNotMatch(html, /Previous semester/);
 });
 test("task details show progress actions and plain information without opening the editor", () => {
   const task = {
