@@ -911,12 +911,25 @@
   }
 }
 
-.studytrack-logo--mark {
+.studytrack-logo {
+  border-radius: 0;
+}
+
+.studytrack-logo--mark,
+.studytrack-logo--dark {
   display: none;
 }
 
+:root[data-theme="dark"] .studytrack-logo--light {
+  display: none;
+}
+
+:root[data-theme="dark"] .studytrack-logo--dark {
+  display: block;
+}
+
 .sidebar-brand .studytrack-logo--full {
-  max-width: 172px;
+  max-width: 176px;
 }
 
 .auth-page--preview .auth-mobile-brand {
@@ -926,10 +939,6 @@
 
 .auth-main > .auth-form > .studytrack-logo {
   width: min(12rem, 100%);
-}
-
-:root[data-theme="dark"] .studytrack-logo {
-  border: 2px solid var(--outline);
 }
 
 @media (min-width: 761px) {

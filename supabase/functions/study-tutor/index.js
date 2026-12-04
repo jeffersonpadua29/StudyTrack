@@ -53,7 +53,9 @@ Deno.serve(async (request) => {
   const student = await firebaseStudent(request);
   if (!student) return reply({ error: "Sign in to use the tutor." }, 401);
 
-  const apiKey = Deno.env.get("GEMINI_API_KEY")?.trim();
+  const apiKey = (
+    Deno.env.get("GEMINI_API_KEY") || Deno.env.get("gemini")
+  )?.trim();
   if (!apiKey)
     return reply({ error: "The AI tutor has not been configured." }, 503);
   try {
