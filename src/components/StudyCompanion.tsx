@@ -1,8 +1,9 @@
-import { Cat, Dog, Headphones, Send, Timer, X } from "lucide-react";
+import { Headphones, Send, Timer, X } from "lucide-react";
 import { dateKey, displayDate } from "../lib/dates";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useApp } from "../state/AppContext";
+import CompanionAvatar from "./CompanionAvatar";
 
 import { invokeAccountFunction } from "../services/cloud";
 import { generateCompanionReply, type CompanionTurn } from "../services/lesson";
@@ -319,35 +320,10 @@ export default function StudyCompanion() {
           if (event.detail === 0 || !drag.current.moved) setOpen(!open);
         }}
       >
-        {character === "owl" ? (
-          <svg viewBox="0 0 48 48" width="39" height="39" aria-hidden="true">
-            <path
-              d="M8 18 9 6l11 5h8l11-5 1 12v10a16 16 0 0 1-32 0Z"
-              fill="#7165aa"
-            />
-            <path
-              d="M10 27c-7 1-5 12 3 11M38 27c7 1 5 12-3 11"
-              stroke="#a69be0"
-              strokeWidth="5"
-              strokeLinecap="round"
-            />
-            <circle cx="17" cy="22" r="7" fill="#f9f4ff" />
-            <circle cx="31" cy="22" r="7" fill="#f9f4ff" />
-            <circle cx="18" cy="22" r="2.5" fill="#24213a" />
-            <circle cx="30" cy="22" r="2.5" fill="#24213a" />
-            <path d="M20 27h8l-4 5Z" fill="#ffc371" />
-            <path
-              d="M18 41v3m12-3v3"
-              stroke="#ffc371"
-              strokeWidth="3"
-              strokeLinecap="round"
-            />
-          </svg>
-        ) : character === "cat" ? (
-          <Cat aria-hidden="true" size={30} />
-        ) : (
-          <Dog aria-hidden="true" size={30} />
-        )}
+        <CompanionAvatar
+          character={character}
+          size={character === "owl" ? 39 : 30}
+        />
         {(ambient || listening) && (
           <span className="companion-headphones" aria-hidden="true">
             <Headphones size={16} />
@@ -374,7 +350,7 @@ export default function StudyCompanion() {
       >
         <header className="companion-heading">
           <span className="companion-avatar">
-            <Headphones size={18} aria-hidden="true" />
+            <CompanionAvatar character={character} size={26} />
           </span>
           <div>
             <strong>{name}</strong>

@@ -91,9 +91,9 @@ export default function FocusTimer() {
           <Maximize2 aria-hidden="true" size={16} /> Enter focus mode
         </button>
       </div>}
-      {session ? <p className="focus-session"><strong>{session.title}</strong> ? {session.subject}</p> :
+      {session ? <p className="focus-session"><strong>{session.title}</strong> · {session.subject}</p> :
         !immersive && todaySessions.length > 0 && (
-          <div className="focus-session">Today?s sessions
+          <div className="focus-session">Today’s sessions
             <ul>{todaySessions.map((item) => (
               <li key={item.id}><Link className="text-link" to={`?tool=focus&session=${encodeURIComponent(item.id)}`}>{item.title}</Link></li>
             ))}</ul>

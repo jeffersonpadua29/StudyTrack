@@ -1,9 +1,6 @@
 import {
-  Bird,
   BookOpen,
   CalendarDays,
-  Cat,
-  Dog,
   HeartHandshake,
   Search,
   Timer,
@@ -19,6 +16,7 @@ import { sessionError } from "../lib/operations";
 import type { StudySession } from "../types";
 import Tutor from "./Tutor";
 import FocusTimer from "../components/FocusTimer";
+import CompanionAvatar from "../components/CompanionAvatar";
 import { useSharedWork } from "../state/useSharedWork";
 
 const sections = [
@@ -28,7 +26,6 @@ const sections = [
   { id: "resources", label: "Find resources", icon: Search },
   { id: "wellbeing", label: "Well-being", icon: HeartHandshake },
 ];
-const characters = { owl: Bird, cat: Cat, dog: Dog };
 
 export default function StudentSupport() {
   const [params] = useSearchParams();
@@ -42,7 +39,6 @@ export default function StudentSupport() {
   }, [active]);
   const { data } = useApp();
   const companion = data.companion ?? { name: "Pip", character: "owl" };
-  const Character = characters[companion.character];
   return (
     <>
       <PageHeading
@@ -69,7 +65,8 @@ export default function StudentSupport() {
           className="btn companion-customize"
           to="?tool=wellbeing#companion"
         >
-          <Character aria-hidden="true" size={18} /> Customize {companion.name}
+          <CompanionAvatar character={companion.character} size={22} />{" "}
+          Customize {companion.name}
         </Link>
       </div>
       {active === "tutor" && <Tutor key={practice} practice={practice} />}
@@ -568,7 +565,6 @@ function Wellbeing() {
   const [mood, setMood] = useState<keyof typeof checkIns | "">("");
   const [name, setName] = useState(companion.name);
   const [character, setCharacter] = useState(companion.character);
-  const Character = characters[character];
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <section className="panel student-tool form">
@@ -600,14 +596,20 @@ function Wellbeing() {
         </p>
       </section>
       <section id="companion" className="panel student-tool form">
-        <h2>Study companion</h2>
-        <div className="row">
-          <Character aria-hidden="true" size={32} />
-          <strong>{name || "Your companion"}</strong>
-        </div>
+        <header className="companion-customize-preview">
+          <span>
+            <CompanionAvatar character={character} size={68} />
+          </span>
+          <div>
+            <h2>Customize your study pet</h2>
+            <p>
+              <strong>{name.trim() || "Your companion"}</strong>
+            </p>
+          </div>
+        </header>
         <p className="helper">
-          Give your companion a name and choose who will join you in Student
-          Support.
+          Choose a character and name. Your companion can remind you what’s due
+          and help you plan your study time.
         </p>
         <form
           className="form"

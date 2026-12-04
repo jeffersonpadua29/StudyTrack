@@ -21,11 +21,13 @@ import {
   NotebookPen,
   Sparkles,
   BookOpenCheck,
+  BookOpen,
   Flame,
   Trophy,
   UsersRound,
 } from "lucide-react";
 import ClassCard from "../components/ClassCard";
+import CompanionAvatar from "../components/CompanionAvatar";
 import StudentBudget from "../components/StudentBudget";
 import { useApp } from "../state/AppContext";
 import {
@@ -305,7 +307,7 @@ export default function Dashboard() {
   return (
     <div className="overview-workspace">
       <header className="overview-heading">
-        <div>
+        <div className="overview-hero-copy">
           <p className="overview-date">
             <Icon icon={CalendarDays} size={15} />
             <time dateTime={today}>
@@ -317,14 +319,79 @@ export default function Dashboard() {
             </time>
           </p>
           <h1>
-            Welcome, {data.profile.name.trim().split(/\s+/)[0] || "student"}
+            <span>Welcome,</span>{" "}
+            <span>{data.profile.name.trim().split(/\s+/)[0] || "student"}</span>
           </h1>
           <p>
             See what’s due, plan your study time, and pick up with your classes.
           </p>
+          <AddTaskButton />
         </div>
-        <AddTaskButton />
+        <div className="overview-hero-art" aria-hidden="true">
+          <span className="overview-hero-notebook">
+            <BookOpen size={34} />
+          </span>
+          <span className="overview-hero-mascot">
+            <CompanionAvatar character={data.companion?.character} size={155} />
+          </span>
+          <span className="overview-hero-sparkle">
+            <Sparkles size={35} />
+          </span>
+        </div>
       </header>
+
+      <div className="overview-content dashboard-primary">
+        <section className="panel overview-panel dashboard-deadlines">
+          <SectionHeading
+            title="Upcoming deadlines"
+            to="/tasks"
+            action="View all tasks"
+          />
+          {ordered.length ? (
+            ordered
+              .slice(0, 4)
+              .map((task) => (
+                <TaskRow key={task.id} task={task} compact showPriority />
+              ))
+          ) : (
+            <Empty
+              title="You're all caught up!"
+              description="Enjoy some free time or plan your next task."
+            />
+          )}
+        </section>
+        <section className="panel overview-panel dashboard-agenda">
+          <SectionHeading
+            title="Today’s study plan"
+            to="/planner"
+            action="Open planner"
+          />
+          {sessions.length ? (
+            <ul className="overview-agenda">
+              {sessions.map((session) => (
+                <li key={session.id}>
+                  <time dateTime={`${session.date}T${session.time}`}>
+                    {session.time}
+                  </time>
+                  <div>
+                    <strong>{session.title}</strong>
+                    <Subject name={session.subject} />
+                  </div>
+                  <span className="overview-duration">
+                    <Icon icon={Clock3} size={14} />
+                    {Math.round(session.hours * 60)}m
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Empty
+              title="Your study schedule is clear."
+              description="Add a session in the planner to make time for your next subject."
+            />
+          )}
+        </section>
+      </div>
 
       <div className="overview-lead">
         <section className="overview-focus" aria-labelledby="focus-heading">
@@ -473,58 +540,7 @@ export default function Dashboard() {
         </ul>
       </section>
 
-      <div className="overview-content">
-        <StudentBudget />
-        <section className="panel overview-panel dashboard-deadlines">
-          <SectionHeading
-            title="Upcoming deadlines"
-            to="/tasks"
-            action="View all tasks"
-          />
-          {ordered.length ? (
-            ordered
-              .slice(0, 4)
-              .map((task) => (
-                <TaskRow key={task.id} task={task} compact showPriority />
-              ))
-          ) : (
-            <Empty
-              title="You're all caught up!"
-              description="Enjoy some free time or plan your next task."
-            />
-          )}
-        </section>
-        <section className="panel overview-panel dashboard-agenda">
-          <SectionHeading
-            title="Today’s study plan"
-            to="/planner"
-            action="Open planner"
-          />
-          {sessions.length ? (
-            <ul className="overview-agenda">
-              {sessions.map((session) => (
-                <li key={session.id}>
-                  <time dateTime={`${session.date}T${session.time}`}>
-                    {session.time}
-                  </time>
-                  <div>
-                    <strong>{session.title}</strong>
-                    <Subject name={session.subject} />
-                  </div>
-                  <span className="overview-duration">
-                    <Icon icon={Clock3} size={14} />
-                    {Math.round(session.hours * 60)}m
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Empty
-              title="Your study schedule is clear."
-              description="Add a session in the planner to make time for your next subject."
-            />
-          )}
-        </section>
+      <div className="overview-content dashboard-secondary">
         {upcomingShared.length > 0 && (
           <section className="panel overview-panel dashboard-shared">
             <SectionHeading
@@ -550,7 +566,7 @@ export default function Dashboard() {
             ))}
           </section>
         )}
-        <section className="overview-classes dashboard-classes">
+        <section className="panel overview-classes dashboard-classes">
           <SectionHeading
             title="Your classes"
             to="/classes"
@@ -688,6 +704,7 @@ export default function Dashboard() {
             />
           )}
         </section>
+        <StudentBudget />
       </div>
     </div>
   );
