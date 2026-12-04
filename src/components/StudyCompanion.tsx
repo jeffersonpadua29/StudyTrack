@@ -149,7 +149,9 @@ export default function StudyCompanion() {
     setSearchUnavailable(false);
     if (!online) {
       setSearchUnavailable(true);
-      setReply("Paste the song's YouTube video link and I can play it here.");
+      setReply(
+        "Sign in for in-app song search, or open the search results on YouTube.",
+      );
       return;
     }
     setSearching(true);
@@ -169,13 +171,13 @@ export default function StudyCompanion() {
       } else {
         setSearchUnavailable(true);
         setReply(
-          "No playable version came back. Paste the YouTube video link to open it here.",
+          "I couldn’t find an embeddable version. Try another title or open the search results on YouTube.",
         );
       }
     } catch {
       setSearchUnavailable(true);
       setReply(
-        "Song search is unavailable. Paste the YouTube video link to open it here.",
+        "In-app song search is unavailable. You can open the search results on YouTube instead.",
       );
     } finally {
       setSearching(false);
@@ -445,11 +447,7 @@ export default function StudyCompanion() {
             ref={composerInput}
             aria-label={`Message ${name}`}
             name="message"
-            placeholder={
-              searchUnavailable
-                ? "Paste a YouTube video link..."
-                : `Message ${name}...`
-            }
+            placeholder={`Message ${name}...`}
             required
             maxLength={500}
           />
@@ -467,6 +465,37 @@ export default function StudyCompanion() {
           onToggle={(event) => setOptionsOpen(event.currentTarget.open)}
         >
           <summary>Music &amp; preferences</summary>
+          <form
+            className="companion-song-search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const form = event.currentTarget;
+              const requested = String(
+                new FormData(form).get("song") ?? "",
+              ).trim();
+              if (!requested || searching || replying) return;
+              void findSong(requested);
+            }}
+          >
+            <label htmlFor="companion-song">Find a song</label>
+            <div>
+              <input
+                id="companion-song"
+                name="song"
+                type="search"
+                placeholder="Song title or artist"
+                maxLength={150}
+                required
+              />
+              <button
+                type="submit"
+                className="btn small"
+                disabled={searching || replying}
+              >
+                Search
+              </button>
+            </div>
+          </form>
           <div className="companion-focus-player">
             <strong>Built-in focus music</strong>
             <audio
@@ -533,7 +562,7 @@ export default function StudyCompanion() {
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Find a video link on YouTube
+                  Open search results on YouTube
                 </a>
               )}
             </div>

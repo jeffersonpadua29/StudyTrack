@@ -811,6 +811,27 @@
   padding-inline: 0.75rem;
 }
 
+.companion-song-search {
+  display: grid;
+  gap: var(--st-space-2);
+  margin-block: var(--st-space-2);
+}
+
+.companion-song-search > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--st-space-2);
+}
+
+.companion-song-search input {
+  min-width: 0;
+  border: 2px solid var(--outline);
+  border-radius: var(--st-radius-control);
+  padding-inline: var(--st-space-2);
+  background: var(--st-surface);
+  color: var(--st-text);
+}
+
 .companion-chat .companion-heading,
 .companion-message[data-from="student"] {
   background: var(--lavender);
