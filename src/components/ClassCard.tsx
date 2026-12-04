@@ -26,10 +26,15 @@ export default function ClassCard({
   const tone =
     Array.from(id).reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % 4;
   return (
-    <article className="class-card class-directory-card" data-tone={tone}>
+    <article
+      className="class-card class-directory-card clickable-card"
+      data-tone={tone}
+    >
       <div className="class-directory-title">
         <h2>
-          <Link to={`/classes/${id}`}>{name}</Link>
+          <Link className="card-open-target" to={`/classes/${id}`}>
+            {name}
+          </Link>
         </h2>
         <Badge>{role === "Owner" ? "Admin" : role}</Badge>
       </div>
@@ -55,7 +60,7 @@ export default function ClassCard({
         <span>
           {members} {members === 1 ? "member" : "members"}
         </span>
-        {action}
+        {action && <div className="card-secondary-action">{action}</div>}
       </footer>
     </article>
   );

@@ -138,7 +138,7 @@ export default function Dashboard() {
       color: "indigo",
       code: item.role === "Owner" ? "Admin" : item.role,
     })),
-    ...data.classes.map((item) => {
+    ...(online ? [] : data.classes).map((item) => {
       const requirements = data.tasks.filter(
         (task) => task.classId === item.id,
       );

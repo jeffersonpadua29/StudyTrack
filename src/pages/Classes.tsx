@@ -593,7 +593,7 @@ function PrivateClassWorkspace() {
           <SectionHeading title="Class leaderboard" />
           <p className="helper">
             {online
-              ? "Only you have access to this private workspace class."
+              ? "Only you can view this class."
               : "Class rankings include sample classmates in demo mode."}
           </p>
           <ClassLeaderboard

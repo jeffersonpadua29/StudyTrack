@@ -139,10 +139,10 @@ export default function Notes({ classId }: { classId?: string }) {
       </div>
       <div className="note-grid">
         {filtered.map((n) => (
-          <article className="note-card" key={n.id}>
+          <article className="note-card clickable-card" key={n.id}>
             <Subject name={n.subject} />
             <button
-              className="note-title"
+              className="note-title card-open-target"
               onClick={() => {
                 setView(n);
                 setDeleting(false);
@@ -167,18 +167,7 @@ export default function Notes({ classId }: { classId?: string }) {
                 {n.author}
                 <small>{displayDate(n.date)}</small>
               </span>
-              <button
-                className="icon-btn"
-                aria-label={`Read ${n.title}`}
-                onClick={() => {
-                  setView(n);
-                  setDeleting(false);
-                  setSharing(undefined);
-                  setShareError("");
-                }}
-              >
-                <Icon icon={ArrowUpRight} />
-              </button>
+              <Icon icon={ArrowUpRight} />
             </footer>
           </article>
         ))}

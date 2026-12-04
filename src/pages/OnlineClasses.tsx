@@ -47,7 +47,7 @@ const requirementTypes = [
 ];
 
 export function OnlineClasses() {
-  const { data, toast } = useApp();
+  const { toast } = useApp();
   const navigate = useNavigate();
   const [directory, setDirectory] = useState<ClassDirectory>();
   const [modal, setModal] = useState<"create" | "join">();
@@ -148,9 +148,6 @@ export function OnlineClasses() {
     directory?.classes.filter(({ name }) =>
       name.toLowerCase().includes(filter),
     ) ?? [];
-  const privateClasses = data.classes.filter(({ name }) =>
-    name.toLowerCase().includes(filter),
-  );
   return (
     <>
       <PageHeading
@@ -220,31 +217,15 @@ export function OnlineClasses() {
           />
         ))}
       </div>
-      {!loading &&
-        !error &&
-        classes.length === 0 &&
-        privateClasses.length === 0 && (
-          <Empty
-            title={filter ? "No classes match" : "No classes yet"}
-            description={
-              filter
-                ? "Try a different class name."
-                : "Create a class or ask to join one using an invitation code."
-            }
-          />
-        )}
-      {!!privateClasses.length && (
-        <section className="panel panel-padding class-request-panel">
-          <h2>Private workspace classes</h2>
-          {privateClasses.map((item) => (
-            <div className="class-request-row" key={item.id}>
-              <Link className="text-link" to={`/classes/${item.id}`}>
-                {item.name}
-              </Link>
-              <Badge>Private</Badge>
-            </div>
-          ))}
-        </section>
+      {!loading && !error && classes.length === 0 && (
+        <Empty
+          title={filter ? "No classes match" : "No classes yet"}
+          description={
+            filter
+              ? "Try a different class name."
+              : "Create a class or ask to join one using an invitation code."
+          }
+        />
       )}
       {!!directory?.archived?.length && (
         <details className="panel panel-padding class-request-panel">

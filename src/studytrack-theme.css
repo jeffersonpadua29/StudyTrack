@@ -177,6 +177,53 @@
   color: var(--lavender);
 }
 
+.clickable-card {
+  position: relative;
+}
+
+.card-open-target::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: "";
+  cursor: pointer;
+}
+
+.card-secondary-action {
+  position: relative;
+  z-index: 1;
+}
+
+.clickable-card:has(.card-open-target:focus-visible) {
+  outline: 2px solid var(--st-focus);
+  outline-offset: 3px;
+}
+
+.clickable-card .card-open-target:hover {
+  text-decoration: underline;
+}
+
+.announcement .card-open-target {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+.class-note-preview {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+
+.note-card footer > svg:last-child {
+  margin-inline-start: auto;
+  color: var(--st-accent);
+}
+
 :is(
   .panel,
   .class-directory-card,

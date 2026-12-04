@@ -21,6 +21,10 @@ export default function ClassPosts({
   const [query, setQuery] = useState("");
   const [editor, setEditor] = useState<ClassPost | "new">();
   const [removing, setRemoving] = useState<ClassPost>();
+  const [viewingId, setViewingId] = useState("");
+  const viewing = posts.find(
+    (post) => post.kind === "note" && post.id === viewingId,
+  );
   const note = kind === "note";
   const label = note ? "note" : "announcement";
   const draft = editor !== "new" ? editor : undefined;
@@ -69,14 +73,17 @@ export default function ClassPosts({
         />
       )}
       {visible.map((post) => (
-        <article className="panel announcement" key={post.id}>
+        <article
+          className={`panel announcement${note ? " clickable-card" : ""}`}
+          key={post.id}
+        >
           <div className="row between wrap">
             <div className="row wrap">
               {post.pinned && <Badge tone="amber">Pinned</Badge>}
               {post.topic && <Badge>{post.topic}</Badge>}
             </div>
             {post.canEdit && (
-              <div className="row wrap">
+              <div className="row wrap card-secondary-action">
                 <button className="btn small" onClick={() => setEditor(post)}>
                   Edit {label}
                 </button>
@@ -86,11 +93,30 @@ export default function ClassPosts({
               </div>
             )}
           </div>
-          <h3>{post.title}</h3>
-          <p className="student-output">{post.body}</p>
+          <h3>
+            {note ? (
+              <button
+                type="button"
+                className="card-open-target"
+                aria-label={`View note ${post.title}`}
+                onClick={() => setViewingId(post.id)}
+              >
+                {post.title}
+              </button>
+            ) : (
+              post.title
+            )}
+          </h3>
+          <p
+            className={
+              note ? "student-output class-note-preview" : "student-output"
+            }
+          >
+            {post.body}
+          </p>
           {post.link && (
             <a
-              className="text-link"
+              className="text-link card-secondary-action"
               href={post.link}
               target="_blank"
               rel="noopener noreferrer"
@@ -104,6 +130,28 @@ export default function ClassPosts({
           </footer>
         </article>
       ))}
+      {viewing && (
+        <Modal title={viewing.title} wide onClose={() => setViewingId("")}>
+          <div className="form">
+            <p className="helper">
+              {viewing.author} ·{" "}
+              <time dateTime={viewing.date}>{displayDate(viewing.date)}</time>
+              {viewing.topic && ` · ${viewing.topic}`}
+            </p>
+            <p className="student-output note-content">{viewing.body}</p>
+            {viewing.link && (
+              <a
+                className="text-link"
+                href={viewing.link}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Open reference
+              </a>
+            )}
+          </div>
+        </Modal>
+      )}
       {editor && (
         <Modal
           title={draft ? `Edit ${label}` : `Post ${label}`}
