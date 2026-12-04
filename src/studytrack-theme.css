@@ -910,3 +910,37 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.studytrack-logo--mark {
+  display: none;
+}
+
+.sidebar-brand .studytrack-logo--full {
+  max-width: 172px;
+}
+
+.auth-page--preview .auth-mobile-brand {
+  width: min(12rem, 100%);
+  max-width: 12rem;
+}
+
+.auth-main > .auth-form > .studytrack-logo {
+  width: min(12rem, 100%);
+}
+
+:root[data-theme="dark"] .studytrack-logo {
+  border: 2px solid var(--outline);
+}
+
+@media (min-width: 761px) {
+  .app-shell.sidebar-collapsed .sidebar-brand .studytrack-logo--full {
+    display: none;
+  }
+
+  .app-shell.sidebar-collapsed .sidebar-brand .studytrack-logo--mark {
+    display: block;
+    width: 44px;
+    max-width: 44px;
+    margin-inline: auto;
+  }
+}

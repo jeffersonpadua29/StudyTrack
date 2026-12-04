@@ -122,7 +122,7 @@ export default function Layout() {
             aria-label="StudyTrack overview"
             onClick={() => setOpen(false)}
           >
-            <BrandLogo />
+            <BrandLogo withMark />
           </Link>
           <button
             className="icon-btn mobile-only"
