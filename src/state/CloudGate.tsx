@@ -489,7 +489,7 @@ function FirebaseLogin({
           </div>
         </section>
       </main>
-      <AuthPreview mode={mode} />
+      <AuthPreview />
     </div>
   );
 }

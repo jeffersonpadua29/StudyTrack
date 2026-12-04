@@ -1,26 +1,62 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { Pause, Play } from "lucide-react";
 
 const previews = [
   {
     image: "overview",
-    title: "Overview",
-    description: "See upcoming deadlines and personal progress.",
+    title: "See what’s due",
+    description:
+      "Check upcoming deadlines, task progress, and your next study session from the dashboard.",
+    alt: "StudyTrack dashboard with a welcome illustration and task progress panel",
+  },
+  {
+    image: "pip",
+    title: "Study with Pip",
+    description:
+      "Ask your study pet to help you make a study plan, explain a topic, or quiz you one question at a time.",
+    alt: "Pip’s chat with a study reminder and focus music controls",
+  },
+  {
+    image: "companion",
+    title: "Make Pip yours",
+    description:
+      "Pick an owl, cat, or dog and give your companion a name. It can remind you what’s due and keep you company while you study.",
+    alt: "Study companion settings showing the character preview, name, and character picker",
   },
   {
     image: "classes",
-    title: "My classes",
+    title: "Keep up with class",
     description:
-      "Find private class spaces, shared coursework, and class leaderboards.",
+      "Find shared assignments, class notes, and announcements in your class workspace.",
+    alt: "Class cards with member roles and assignment progress",
   },
   {
     image: "planner",
-    title: "Study planner",
-    description: "See your study sessions on a weekly calendar.",
+    title: "Plan your week",
+    description:
+      "Set aside time for classes, assignments, and review sessions in your weekly planner.",
+    alt: "Weekly planner showing scheduled study sessions",
   },
   {
     image: "focus",
-    title: "Pomodoro focus timer",
-    description: "Alternate focused study with short and long breaks.",
+    title: "Make time to focus",
+    description:
+      "Use the Pomodoro timer for focused study sessions with short and long breaks.",
+    alt: "Focus timer with a 25-minute session and break controls",
+  },
+  {
+    image: "tutor",
+    title: "Get help with a lesson",
+    description:
+      "Ask the Gemini tutor to explain a topic, summarize notes, or create a practice quiz.",
+    alt: "Gemini tutor with options to explain, summarize, or generate a quiz",
+  },
+  {
+    image: "budget",
+    title: "Track your budget",
+    description:
+      "Record income and expenses in Philippine pesos and check what’s left for the month.",
+    alt: "Student budget showing income, expenses, monthly balance, and a transaction list",
   },
 ];
 
@@ -29,26 +65,19 @@ const track = [previews[slideCount - 1], ...previews, previews[0]];
 const positionOf = (slide: number) =>
   ((slide - 1 + slideCount) % slideCount) + 1;
 
-export default function AuthPreview({
-  mode = "login",
-}: {
-  mode?: "login" | "register" | "reset";
-}) {
+export default function AuthPreview() {
   const [slide, setSlide] = useState(1);
   const [offset, setOffset] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [jumping, setJumping] = useState(false);
   const [reduced, setReduced] = useState(true);
   const [focused, setFocused] = useState(false);
+  const [paused, setPaused] = useState(false);
   const pointer = useRef<{ id: number; start: number; width: number } | null>(
     null,
   );
   const selected = positionOf(slide);
-  const heading = {
-    login: "Welcome back!",
-    register: "Make time for what matters.",
-    reset: "Get back to your study plan.",
-  }[mode];
+  const feature = previews[selected - 1];
 
   useEffect(() => {
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -62,14 +91,14 @@ export default function AuthPreview({
   }, []);
 
   useEffect(() => {
-    if (dragging || focused || reduced) return;
+    if (dragging || focused || paused || reduced) return;
     const timer = window.setInterval(() => {
       if (document.hidden) return;
       setJumping(false);
       setSlide(selected + 1);
     }, 6200);
     return () => window.clearInterval(timer);
-  }, [slide, selected, dragging, focused, reduced]);
+  }, [slide, selected, dragging, focused, paused, reduced]);
 
   function select(next: number) {
     setJumping(false);
@@ -113,17 +142,8 @@ export default function AuthPreview({
   return (
     <aside className="auth-preview" aria-label="StudyTrack workspace preview">
       <div className="auth-intro">
-        <h2>{heading}</h2>
-        <p className="auth-preview-subtitle">
-          {mode === "login"
-            ? "Sign in to your StudyTrack workspace."
-            : mode === "register"
-              ? "Set up your StudyTrack workspace."
-              : "Reset your StudyTrack password."}
-        </p>
-        <p>
-          Plan your week, keep up with your classes, and find time to focus.
-        </p>
+        <h2>{feature.title}</h2>
+        <p>{feature.description}</p>
       </div>
       <section
         className="auth-carousel"
@@ -164,12 +184,11 @@ export default function AuthPreview({
               >
                 <img
                   src={`${import.meta.env?.BASE_URL ?? "/"}previews/${preview.image}.png`}
-                  width={1120}
-                  height={700}
-                  alt={preview.description}
+                  width={1320}
+                  height={822}
+                  alt={preview.alt}
                   draggable={false}
                 />
-                <figcaption>{preview.title}</figcaption>
               </figure>
             ))}
           </div>
@@ -190,6 +209,22 @@ export default function AuthPreview({
               <span />
             </button>
           ))}
+          {!reduced && (
+            <button
+              className="auth-preview-toggle"
+              type="button"
+              aria-label={
+                paused ? "Play feature previews" : "Pause feature previews"
+              }
+              onClick={() => setPaused((previous) => !previous)}
+            >
+              {paused ? (
+                <Play size={14} aria-hidden="true" />
+              ) : (
+                <Pause size={14} aria-hidden="true" />
+              )}
+            </button>
+          )}
         </div>
       </section>
     </aside>

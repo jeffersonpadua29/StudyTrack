@@ -710,11 +710,7 @@ export function Auth({
           </p>
         </div>
       </main>
-      <AuthPreview
-        mode={
-          mode === "forgot" ? "reset" : mode === "setup" ? "register" : mode
-        }
-      />
+      <AuthPreview />
     </div>
   );
 }
