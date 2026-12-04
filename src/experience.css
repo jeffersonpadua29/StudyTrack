@@ -902,6 +902,16 @@ progress::-webkit-progress-value {
   border-radius: 0.8rem 0.8rem 0.25rem 0.8rem;
   background: var(--st-accent-surface);
 }
+.companion-focus-player {
+  display: grid;
+  gap: 6px;
+}
+
+.companion-focus-player audio {
+  display: block;
+  width: 100%;
+}
+
 .companion-quick,
 .companion-tracks,
 .companion-player,
@@ -932,6 +942,9 @@ progress::-webkit-progress-value {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.4rem;
   border-top: 1px solid var(--st-divider);
+}
+.companion-chat-notice {
+  padding: 0 0.75rem;
 }
 .companion-composer input {
   min-width: 0;

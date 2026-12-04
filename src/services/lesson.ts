@@ -24,13 +24,22 @@ export async function generateLesson(
     });
   } catch (error) {
     if (error instanceof AccountFunctionError && error.status === 404) {
-      throw new Error("The AI tutor has not been deployed yet.");
+      throw new Error("The Gemini tutor has not been deployed yet.");
     }
     throw error;
   }
   if (!data?.answer && !data?.questions?.length)
     throw new Error("The tutor returned an empty response.");
   return data;
+}
+
+export type CompanionTurn = { message: string; answer: string };
+
+export function generateCompanionReply(text: string, history: CompanionTurn[]) {
+  return invokeAccountFunction<{ answer: string; songQuery: string }>(
+    "study-tutor",
+    { mode: "companion", language: "en", text, history },
+  );
 }
 
 export async function readLessonFile(file: File) {

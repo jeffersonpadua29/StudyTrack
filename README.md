@@ -65,7 +65,7 @@ After applying the workspace expansion migration, approved members can post note
 
 ## 4. Enable the AI tutor
 
-Set `OPENAI_API_KEY` under **Supabase → Edge Functions → Secrets**. Optionally set `OPENAI_MODEL` to a model that supports structured outputs, then run `supabase functions deploy study-tutor`. Try an explanation or quiz from **Student support**. Keep the OpenAI key and Supabase service-role key on the server.
+Create a [Gemini API key in Google AI Studio](https://aistudio.google.com/apikey) and save it as `GEMINI_API_KEY` under **Supabase → Edge Functions → Secrets**. The tutor defaults to `gemini-3.1-flash-lite`. Optionally set `GEMINI_MODEL` to another Gemini model that supports structured output. Run `supabase functions deploy study-tutor`, then try an explanation or quiz from **Student support**. Keep the Gemini API key and Supabase service-role key on the server. Google Gemini processes the lesson text submitted to the tutor.
 
 For static hosting, build with the public Vite environment variables set, serve `dist/` over HTTPS, and rewrite unknown application paths to `index.html`.
 
@@ -82,4 +82,4 @@ For static hosting, build with the public Vite environment variables set, serve 
 
 Set the Firebase Authentication password policy to **Require**, with a minimum of 12 characters and uppercase, lowercase, numeric, and non-alphanumeric requirements. Firebase then enforces the same rules for password resets and API clients.
 
-For in-app song results, enable YouTube Data API v3 and set its server key as `YOUTUBE_API_KEY` in Supabase Edge Function secrets, then deploy `study-music`. Pip can open YouTube search and play supported YouTube links before that service is configured.
+Pip uses the same Gemini configuration and daily request limit as the tutor. Pip can make study plans, ask one practice question at a time, and explain topics. Gemini receives the current message and up to three recent AI exchanges in the open workspace. Open Pip to play the built-in focus track, or type “play music.” For in-app song results, enable YouTube Data API v3 and set its server key as `YOUTUBE_API_KEY` in Supabase Edge Function secrets, then deploy `study-music`. Pip can open YouTube search and play supported YouTube links before that service is configured.

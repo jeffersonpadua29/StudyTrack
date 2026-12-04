@@ -196,7 +196,7 @@ export default function Tutor({ practice = "" }: { practice?: string }) {
       } else if (!localStudyHelp()) {
         setError(
           mode === "explain"
-            ? "Sign in to use AI explanations."
+            ? "Sign in to use Gemini explanations."
             : "Add several sentences of study material to continue.",
         );
       }
@@ -280,7 +280,8 @@ export default function Tutor({ practice = "" }: { practice?: string }) {
             <Sparkles size={22} aria-hidden="true" />
           </span>
           <div>
-            <h2>AI tutor</h2>
+            <h2>Gemini tutor</h2>
+            <p className="helper">Powered by Gemini AI</p>
             <p className="helper">
               Ask a question or start with your own notes.
             </p>
@@ -289,7 +290,7 @@ export default function Tutor({ practice = "" }: { practice?: string }) {
         {!online && (
           <p className="helper">
             Try the example, extract key points, or make a practice quiz on this
-            device. Sign in for AI explanations.
+            device. Sign in for Gemini explanations.
           </p>
         )}
         <form className="form" onSubmit={submit}>
@@ -433,14 +434,14 @@ export default function Tutor({ practice = "" }: { practice?: string }) {
             )}
             {online && (
               <p className="helper">
-                AI requests send your text to the provider. Remove personal
+                Gemini requests send your text to Google. Remove personal
                 details before submitting.
               </p>
             )}
             {(online || mode !== "explain") && (
               <button className="btn primary w-fit" type="submit">
                 {mode === "explain"
-                  ? "Ask tutor"
+                  ? "Ask Gemini"
                   : online || mode === "quiz"
                     ? activeTool.label
                     : "Find key excerpts"}
