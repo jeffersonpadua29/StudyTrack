@@ -17,6 +17,7 @@ import type { StudySession } from "../types";
 import Tutor from "./Tutor";
 import FocusTimer from "../components/FocusTimer";
 import CompanionAvatar from "../components/CompanionAvatar";
+import { species } from "../lib/petPocket";
 import { useSharedWork } from "../state/useSharedWork";
 
 const sections = [
@@ -592,7 +593,9 @@ function Wellbeing() {
     cycles: number;
   } | null>(null);
   const [name, setName] = useState(companion.name);
-  const [character, setCharacter] = useState(companion.character);
+  const [character, setCharacter] = useState(
+    companion.character === "owl" ? "sprout" : companion.character,
+  );
   const breathingActive = breather !== null;
 
   useEffect(() => {
@@ -783,9 +786,9 @@ function Wellbeing() {
               value={character}
               onChange={(e) => setCharacter(e.target.value as typeof character)}
             >
-              <option value="owl">Owl</option>
-              <option value="cat">Cat</option>
-              <option value="dog">Dog</option>
+              {Object.entries(species).map(([key, pet]) => (
+                <option key={key} value={key}>{pet.label}</option>
+              ))}
             </select>
           </label>
           <button className="btn primary w-fit">Save companion</button>

@@ -12,6 +12,7 @@ import "./student.css";
 import "./workspace.css";
 import "./experience.css";
 import "./studytrack-theme.css";
+import "./components/CompanionAvatar.css";
 import "./lib/theme";
 import ErrorBoundary from "./components/ErrorBoundary";
 

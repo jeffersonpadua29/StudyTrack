@@ -1,3 +1,4 @@
+import type { Species } from "./lib/petPocket";
 export type Status = "Pending" | "In Progress" | "Completed";
 export type Role = "Owner" | "Moderator" | "Member";
 export interface Task {
@@ -92,7 +93,7 @@ export interface BudgetEntry {
 export interface AppData {
   budgetEntries?: BudgetEntry[];
   budgetLimits?: Record<string, number>;
-  companion?: { name: string; character: "owl" | "cat" | "dog" };
+  companion?: { name: string; character: "owl" | Species };
   quizResults?: {
     id: string;
     subject: string;

@@ -52,7 +52,7 @@ const groups = [
   },
 ];
 export default function Layout() {
-  const { data, storageError, online, saving, retrySave, signOut } = useApp();
+  const { data, storageError, online, saving, retrySave, signOut, userId } = useApp();
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const shell = useRef<HTMLDivElement>(null);
@@ -377,7 +377,7 @@ export default function Layout() {
           <div className="route-content" key={location.pathname}>
             <Outlet context={inbox} />
           </div>
-          <StudyCompanion />
+          <StudyCompanion key={userId ?? "demo"} />
         </main>
         <footer className="app-footer">
           <span role="status">

@@ -1,63 +1,41 @@
-import { Cat, Dog } from "lucide-react";
+import type { CSSProperties } from "react";
+import { isSpecies } from "../lib/petPocket";
 import type { AppData } from "../types";
+
+const animations: Record<string, [row: number, seconds: number]> = {
+  idle: [0, 3.1],
+  eat: [1, 0.65],
+  happy: [2, 0.7],
+  sleep: [3, 1.8],
+  surprised: [4, 0.65],
+  smoke: [4, 0.65],
+  dance: [5, 0.85],
+  stretch: [6, 1.2],
+};
 
 export default function CompanionAvatar({
   character = "owl",
   size = 39,
+  mood = "idle",
 }: {
   character?: NonNullable<AppData["companion"]>["character"];
   size?: number;
+  mood?: string;
 }) {
-  if (character === "cat") return <Cat aria-hidden="true" size={size} />;
-  if (character === "dog") return <Dog aria-hidden="true" size={size} />;
-
+  const species = isSpecies(character) ? character : "sprout";
+  const [row, seconds] = animations[mood] ?? animations.idle;
   return (
-    <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
-      <path
-        d="M18 40v4m12-4v4"
-        stroke="#151617"
-        strokeWidth="3"
-        strokeLinecap="round"
-      />
-      <path
-        d="M8 18 9 6l11 5h8l11-5 1 12v10a16 16 0 0 1-32 0Z"
-        fill="#B09CFB"
-        stroke="#151617"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M9 28c-5 1-5 8 0 9m30-9c5 1 5 8 0 9"
-        stroke="#151617"
-        strokeWidth="2"
-        fill="none"
-        strokeLinecap="round"
-      />
-      <circle
-        cx="17"
-        cy="22"
-        r="7"
-        fill="#FAFAF9"
-        stroke="#151617"
-        strokeWidth="1.4"
-      />
-      <circle
-        cx="31"
-        cy="22"
-        r="7"
-        fill="#FAFAF9"
-        stroke="#151617"
-        strokeWidth="1.4"
-      />
-      <circle cx="18" cy="22" r="2.5" fill="#151617" />
-      <circle cx="30" cy="22" r="2.5" fill="#151617" />
-      <path
-        d="M20 28h8l-4 5Z"
-        fill="#FFBE98"
-        stroke="#151617"
-        strokeWidth="1.4"
-        strokeLinejoin="round"
-      />
-    </svg>
+    <span
+      aria-hidden="true"
+      className="companion-sprite"
+      style={
+        {
+          backgroundImage: `url(${import.meta.env?.BASE_URL ?? "/"}pet-pocket/${species}.png)`,
+          "--sprite-size": `${size}px`,
+          "--sprite-row": row,
+          "--sprite-speed": `${seconds}s`,
+        } as CSSProperties
+      }
+    />
   );
 }

@@ -29,6 +29,7 @@ interface Context {
   viewTask: (id: string | null) => void;
   storageError: string;
   online: boolean;
+  userId?: string;
   saving: boolean;
   retrySave: () => void;
   signOut: () => Promise<boolean>;
@@ -193,6 +194,7 @@ export function AppProvider({
       viewTask,
       storageError,
       online: Boolean(userId),
+      userId,
       saving,
       retrySave,
       signOut,

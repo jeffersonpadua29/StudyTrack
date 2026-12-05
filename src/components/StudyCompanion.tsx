@@ -4,6 +4,12 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useApp } from "../state/AppContext";
 import CompanionAvatar from "./CompanionAvatar";
+import { useCompanionCare } from "./useCompanionCare";
+import { companionDetails, isSpecies, species } from "../lib/petPocket";
+import {
+  generateLocalCompanionReply,
+  usesLocalCompanion,
+} from "../services/localCompanion";
 
 import { AccountFunctionError, invokeAccountFunction } from "../services/cloud";
 import { generateCompanionReply, type CompanionTurn } from "../services/lesson";
@@ -21,11 +27,14 @@ const videoLink =
   /https:\/\/(?:www\.|music\.)?(?:youtube\.com\/(?:watch\?[^\s]*?v=|shorts\/)|youtu\.be\/)([\w-]{11})(?![\w-])/i;
 
 export default function StudyCompanion() {
-  const { data, online } = useApp();
+  const { data, online, userId } = useApp();
   const { name, character } = data.companion ?? {
     name: "Pip",
     character: "owl",
   };
+  const kind = isSpecies(character) ? character : "sprout";
+  const { pet, care, reaction } = useCompanionCare(userId, kind, name);
+  const localAI = usesLocalCompanion();
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [roam, setRoam] = useState(true);
@@ -52,6 +61,9 @@ export default function StudyCompanion() {
       chatLog.current.scrollTop = chatLog.current.scrollHeight;
   }, [messages, open, optionsOpen, replying, searching]);
   const [ambient, setAmbient] = useState(false);
+  const mood = pet.nap
+    ? "sleep"
+    : reaction.mood || (ambient || listening ? "dance" : "idle");
   const [bubble, setBubble] = useState("");
   const [reminders, setReminders] = useState(true);
   const player = useRef<HTMLAudioElement>(null);
@@ -222,7 +234,7 @@ export default function StudyCompanion() {
       } else if (query) await findSong(query);
       else setReply("Which song should I play? Tell me its title and artist.");
     } else if (
-      !online &&
+      (localAI || !online) &&
       song &&
       !/^(?:some\s+)?(?:music|(?:built-in\s+)?focus (?:sounds?|music))$/i.test(
         song,
@@ -255,13 +267,17 @@ export default function StudyCompanion() {
       setReply("Hey! What are we working on today?");
     } else if (/^(?:thanks|thank you)[!.?]*$/i.test(message)) {
       setReply("Anytime. I'm right here if you need me.");
-    } else if (online) {
+    } else if (localAI || online) {
       setReplying(true);
       try {
-        const reply = await generateCompanionReply(
-          message,
-          chatHistory.current,
-        );
+        const reply = localAI
+          ? await generateLocalCompanionReply(
+              name,
+              species[kind].label,
+              message,
+              chatHistory.current,
+            )
+          : await generateCompanionReply(message, chatHistory.current);
         setAiSetupRequired(false);
         if (reply.songQuery) {
           setReplying(false);
@@ -341,11 +357,8 @@ export default function StudyCompanion() {
           if (event.detail === 0 || !drag.current.moved) setOpen(!open);
         }}
       >
-        <CompanionAvatar
-          character={character}
-          size={character === "owl" ? 39 : 30}
-        />
-        {(ambient || listening) && (
+        <CompanionAvatar character={character} size={46} mood={mood} />
+        {(ambient || listening) && !pet.nap && (
           <span className="companion-headphones" aria-hidden="true">
             <Headphones size={16} />
           </span>
@@ -371,7 +384,7 @@ export default function StudyCompanion() {
       >
         <header className="companion-heading">
           <span className="companion-avatar">
-            <CompanionAvatar character={character} size={26} />
+            <CompanionAvatar character={character} size={32} mood={mood} />
           </span>
           <div>
             <strong>{name}</strong>
@@ -382,12 +395,16 @@ export default function StudyCompanion() {
                   ? "Music player ready"
                   : "Study companion"}
             </small>
-            {online && (
-              <small>
-                {aiSetupRequired
-                  ? "Gemini setup required"
-                  : "Powered by Gemini AI"}
-              </small>
+            {localAI ? (
+              <small>Local Qwen via Ollama</small>
+            ) : (
+              online && (
+                <small>
+                  {aiSetupRequired
+                    ? "Gemini setup required"
+                    : "Powered by Gemini AI"}
+                </small>
+              )
             )}
           </div>
           <button
@@ -399,6 +416,69 @@ export default function StudyCompanion() {
             <X size={19} />
           </button>
         </header>
+        <details className="companion-care">
+          <summary>Care for {name}</summary>
+          <div className="companion-care-stats">
+            <span>Food {Math.round(pet.food)}%</span>
+            <span>Energy {Math.round(pet.energy)}%</span>
+            <span>Friendship {Math.round(pet.bond)}%</span>
+          </div>
+          <p className="helper">{companionDetails(pet).next}</p>
+          <div className="companion-care-actions">
+            <button
+              type="button"
+              className="btn small"
+              disabled={Boolean(pet.nap)}
+              onClick={() => care("feed")}
+            >
+              Feed
+            </button>
+            <button
+              type="button"
+              className="btn small"
+              disabled={Boolean(pet.nap)}
+              onClick={() => care("pet")}
+            >
+              Pet
+            </button>
+            <button
+              type="button"
+              className="btn small"
+              disabled={Boolean(pet.nap)}
+              onClick={() => care("throw")}
+            >
+              Play ball
+            </button>
+            <button
+              type="button"
+              className="btn small"
+              onClick={() => care(pet.nap ? "wake" : "sleep")}
+            >
+              {pet.nap ? "Wake up" : "Nap"}
+            </button>
+            {pet.egg === "found" && !pet.nap && (
+              <>
+                <button
+                  type="button"
+                  className="btn small"
+                  onClick={() => care("open")}
+                >
+                  Open egg
+                </button>
+                <button
+                  type="button"
+                  className="btn small"
+                  onClick={() => care("wait")}
+                >
+                  Wait until dawn
+                </button>
+              </>
+            )}
+          </div>
+          <p className="helper" role="status">
+            {reaction.message}
+          </p>
+        </details>
         <div
           className="companion-log"
           ref={chatLog}
@@ -423,7 +503,7 @@ export default function StudyCompanion() {
           )}
           {replying && <p className="companion-message">{name} is replying…</p>}
         </div>
-        {!conversationStarted && online && !aiSetupRequired && (
+        {!conversationStarted && (localAI || online) && !aiSetupRequired && (
           <div className="companion-quick">
             {studyPrompts.map(([label, prompt]) => (
               <button
@@ -574,9 +654,11 @@ export default function StudyCompanion() {
           >
             <Timer size={15} /> Focus timer
           </Link>
-          {online && (
+          {(localAI || online) && (
             <p className="helper companion-chat-notice">
-              Gemini receives your message and up to three recent AI exchanges.
+              {localAI
+                ? "Qwen processes study chat on this computer."
+                : "Gemini receives your message and up to three recent AI exchanges."}
             </p>
           )}
           <Link

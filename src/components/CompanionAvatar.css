@@ -1,0 +1,43 @@
+.companion-sprite {
+  display: inline-block;
+  flex: none;
+  width: var(--sprite-size);
+  height: var(--sprite-size);
+  background-size: calc(var(--sprite-size) * 6) calc(var(--sprite-size) * 20);
+  background-position: 0 calc(var(--sprite-size) * var(--sprite-row) * -1);
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .companion-sprite {
+    animation: companion-sprite-frames var(--sprite-speed) steps(6) infinite;
+  }
+}
+
+@keyframes companion-sprite-frames {
+  to {
+    background-position-x: calc(var(--sprite-size) * -6);
+  }
+}
+
+.companion-care {
+  padding: 0.5rem 0.8rem;
+  border-bottom: 1px solid var(--st-divider);
+}
+
+.companion-care summary {
+  cursor: pointer;
+  padding-block: 0.5rem;
+}
+
+.companion-care-stats,
+.companion-care-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.companion-care .btn {
+  min-height: 44px;
+}
