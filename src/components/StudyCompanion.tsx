@@ -1,4 +1,4 @@
-import { Headphones, Send, Timer, X } from "lucide-react";
+import { Send, Timer, X } from "lucide-react";
 import { dateKey, displayDate } from "../lib/dates";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
@@ -36,6 +36,11 @@ export default function StudyCompanion() {
   const { pet, care, reaction } = useCompanionCare(userId, kind, name);
   const localAI = usesLocalCompanion();
   const [open, setOpen] = useState(false);
+  const [view, setView] = useState<"care" | "ask">("care");
+  const [carrying, setCarrying] = useState(false);
+  const [tosses, setTosses] = useState(0);
+  const companionArea = useRef<HTMLElement>(null);
+  const petButton = useRef<HTMLButtonElement>(null);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [roam, setRoam] = useState(true);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -57,13 +62,15 @@ export default function StudyCompanion() {
     setMessages((previous) => [...previous.slice(-39), { text, from: "pip" }]);
   }
   useEffect(() => {
-    if (open && chatLog.current)
+    if (open && view === "ask" && chatLog.current)
       chatLog.current.scrollTop = chatLog.current.scrollHeight;
-  }, [messages, open, optionsOpen, replying, searching]);
+  }, [messages, open, optionsOpen, replying, searching, view]);
   const [ambient, setAmbient] = useState(false);
-  const mood = pet.nap
-    ? "sleep"
-    : reaction.mood || (ambient || listening ? "dance" : "idle");
+  const mood = carrying
+    ? "carry"
+    : pet.nap
+      ? "sleep"
+      : reaction.mood || (ambient || listening ? "dance" : "idle");
   const [bubble, setBubble] = useState("");
   const [reminders, setReminders] = useState(true);
   const player = useRef<HTMLAudioElement>(null);
@@ -112,16 +119,33 @@ export default function StudyCompanion() {
     };
   }, [open, reminders, taskReminder, scheduleReminder]);
 
+  function fitPosition(x: number, y: number) {
+    const area = companionArea.current;
+    if (!area) return { x, y };
+    return {
+      x: Math.max(-area.offsetLeft, Math.min(0, x)),
+      y: Math.max(-area.offsetTop, Math.min(0, y)),
+    };
+  }
+
   useEffect(() => {
     function fitViewport() {
-      setPosition(({ x, y }) => ({
-        x: Math.max(68 - window.innerWidth, Math.min(0, x)),
-        y: Math.max(130 - window.innerHeight, Math.min(0, y)),
-      }));
+      setPosition(({ x, y }) => fitPosition(x, y));
     }
     window.addEventListener("resize", fitViewport);
     return () => window.removeEventListener("resize", fitViewport);
   }, []);
+
+  function closeControls() {
+    setOpen(false);
+    petButton.current?.focus();
+  }
+
+  function throwBall() {
+    if (pet.nap) return;
+    const result = care("throw");
+    if (result.mood !== "sleep") setTosses((count) => count + 1);
+  }
 
   async function playFocus() {
     if (!player.current) return;
@@ -136,14 +160,14 @@ export default function StudyCompanion() {
   const drag = useRef({ x: 0, y: 0, left: 0, top: 0, moved: false });
 
   useEffect(() => {
-    if (open || !roam) return;
+    if (open || !roam || pet.nap) return;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const interval = window.setInterval(() => {
       if (!motion.matches)
-        setPosition(({ x, y }) => ({ x: x === 0 ? -58 : 0, y }));
+        setPosition(({ x, y }) => fitPosition(x === 0 ? -58 : 0, y));
     }, 10000);
     return () => window.clearInterval(interval);
-  }, [open, roam]);
+  }, [open, pet.nap, roam]);
 
   function openTrack(track: Track) {
     player.current?.pause();
@@ -319,51 +343,94 @@ export default function StudyCompanion() {
   }
 
   return (
-    <aside className="study-companion" aria-label="Study companion">
-      <button
-        type="button"
-        className={roam ? "btn companion-pet roaming" : "btn companion-pet"}
+    <aside
+      className="study-companion"
+      aria-label="Study companion"
+      ref={companionArea}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && open) {
+          event.stopPropagation();
+          closeControls();
+        }
+      }}
+    >
+      <div
+        className={roam ? "companion-stage roaming" : "companion-stage"}
         style={{ translate: `${position.x}px ${position.y}px` }}
-        data-listening={ambient || listening}
-        aria-expanded={open}
-        aria-label={`Talk to ${name}`}
-        onPointerDown={(event) => {
-          if (event.button !== 0) return;
-          drag.current = {
-            x: event.clientX,
-            y: event.clientY,
-            left: position.x,
-            top: position.y,
-            moved: false,
-          };
-        }}
-        onPointerMove={(event) => {
-          if (!(event.buttons & 1)) return;
-          const start = drag.current;
-          const dx = event.clientX - start.x;
-          const dy = event.clientY - start.y;
-          if (!start.moved && Math.hypot(dx, dy) < 6) return;
-          if (!event.currentTarget.hasPointerCapture(event.pointerId)) {
-            event.currentTarget.setPointerCapture(event.pointerId);
-          }
-          start.moved = true;
-          setRoam(false);
-          setPosition({
-            x: Math.max(68 - window.innerWidth, Math.min(0, start.left + dx)),
-            y: Math.max(130 - window.innerHeight, Math.min(0, start.top + dy)),
-          });
-        }}
-        onClick={(event) => {
-          if (event.detail === 0 || !drag.current.moved) setOpen(!open);
-        }}
       >
-        <CompanionAvatar character={character} size={46} mood={mood} />
-        {(ambient || listening) && !pet.nap && (
-          <span className="companion-headphones" aria-hidden="true">
-            <Headphones size={16} />
-          </span>
-        )}
-      </button>
+        <button
+          ref={petButton}
+          type="button"
+          className="companion-pet"
+          aria-expanded={open}
+          aria-controls="companion-controls"
+          aria-label={`${name} pet controls`}
+          aria-describedby="companion-move-help"
+          onPointerDown={(event) => {
+            if (!event.isPrimary || event.button !== 0) return;
+            drag.current = {
+              x: event.clientX,
+              y: event.clientY,
+              left: position.x,
+              top: position.y,
+              moved: false,
+            };
+          }}
+          onPointerMove={(event) => {
+            if (!event.isPrimary || !(event.buttons & 1)) return;
+            const start = drag.current;
+            const dx = event.clientX - start.x;
+            const dy = event.clientY - start.y;
+            if (!start.moved && Math.hypot(dx, dy) < 6) return;
+            if (!start.moved) {
+              event.currentTarget.setPointerCapture(event.pointerId);
+              start.moved = true;
+              setCarrying(true);
+              setRoam(false);
+            }
+            setPosition(fitPosition(start.left + dx, start.top + dy));
+          }}
+          onLostPointerCapture={() => setCarrying(false)}
+          onClick={(event) => {
+            if (event.detail === 0 || !drag.current.moved) setOpen(!open);
+          }}
+          onKeyDown={(event) => {
+            const step = 32;
+            const moves: Record<string, [number, number]> = {
+              ArrowLeft: [-step, 0],
+              ArrowRight: [step, 0],
+              ArrowUp: [0, -step],
+              ArrowDown: [0, step],
+            };
+            const move = moves[event.key];
+            if (!move) return;
+            event.preventDefault();
+            setRoam(false);
+            setPosition(({ x, y }) => fitPosition(x + move[0], y + move[1]));
+          }}
+        >
+          <CompanionAvatar
+            character={character}
+            size="var(--companion-size)"
+            mood={mood}
+          />
+        </button>
+        <span id="companion-move-help" className="sr-only">
+          Drag or use the arrow keys to move.
+        </span>
+        <button
+          type="button"
+          className="companion-toy"
+          aria-label="Throw ball"
+          disabled={Boolean(pet.nap) || pet.energy < 8}
+          onClick={throwBall}
+        >
+          <span key={tosses} data-tossed={tosses > 0} aria-hidden="true" />
+        </button>
+      </div>
+      <div className="sr-only" role="status">
+        {reaction.message}
+      </div>
       {!open && reminders && bubble && (
         <div className="companion-bubble">
           <span>{bubble}</span>
@@ -378,14 +445,12 @@ export default function StudyCompanion() {
         </div>
       )}
       <section
+        id="companion-controls"
         className="companion-chat panel"
         hidden={!open}
-        aria-label={`Chat with ${name}`}
+        aria-label={`${name} controls`}
       >
         <header className="companion-heading">
-          <span className="companion-avatar">
-            <CompanionAvatar character={character} size={32} mood={mood} />
-          </span>
           <div>
             <strong>{name}</strong>
             <small>
@@ -410,14 +475,31 @@ export default function StudyCompanion() {
           <button
             type="button"
             className="icon-btn"
-            aria-label="Close chat"
-            onClick={() => setOpen(false)}
+            aria-label="Close pet controls"
+            onClick={closeControls}
           >
             <X size={19} />
           </button>
         </header>
-        <details className="companion-care">
-          <summary>Care for {name}</summary>
+        <div className="companion-views" role="group" aria-label="Pet controls">
+          <button
+            type="button"
+            className="btn small"
+            aria-pressed={view === "care"}
+            onClick={() => setView("care")}
+          >
+            Care
+          </button>
+          <button
+            type="button"
+            className="btn small"
+            aria-pressed={view === "ask"}
+            onClick={() => setView("ask")}
+          >
+            Ask {name}
+          </button>
+        </div>
+        <div className="companion-care" hidden={view !== "care"}>
           <div className="companion-care-stats">
             <span>Food {Math.round(pet.food)}%</span>
             <span>Energy {Math.round(pet.energy)}%</span>
@@ -444,10 +526,10 @@ export default function StudyCompanion() {
             <button
               type="button"
               className="btn small"
-              disabled={Boolean(pet.nap)}
-              onClick={() => care("throw")}
+              disabled={Boolean(pet.nap) || pet.energy < 8}
+              onClick={throwBall}
             >
-              Play ball
+              Throw ball
             </button>
             <button
               type="button"
@@ -475,221 +557,230 @@ export default function StudyCompanion() {
               </>
             )}
           </div>
-          <p className="helper" role="status">
-            {reaction.message}
-          </p>
-        </details>
-        <div
-          className="companion-log"
-          ref={chatLog}
-          role="log"
-          aria-label="Conversation"
-        >
-          {!conversationStarted && (
-            <p className="companion-message">
-              Ask what’s due, request study help, or say “play music.”
-            </p>
-          )}
-          {messages.map(({ text, from }, index) => (
-            <p className="companion-message" key={index} data-from={from}>
-              <span className="sr-only">
-                {from === "student" ? "You: " : `${name}: `}
-              </span>
-              {text}
-            </p>
-          ))}
-          {searching && (
-            <p className="companion-message">Looking for your song...</p>
-          )}
-          {replying && <p className="companion-message">{name} is replying…</p>}
-        </div>
-        {!conversationStarted && (localAI || online) && !aiSetupRequired && (
-          <div className="companion-quick">
-            {studyPrompts.map(([label, prompt]) => (
-              <button
-                key={label}
-                type="button"
-                className="btn small"
-                disabled={searching || replying}
-                onClick={() => {
-                  composerInput.current?.focus();
-                  void sendMessage(prompt);
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
-        <form className="companion-composer" onSubmit={talk}>
-          <input
-            id="companion-message"
-            ref={composerInput}
-            aria-label={`Message ${name}`}
-            name="message"
-            placeholder={`Message ${name}...`}
-            required
-            maxLength={500}
-          />
+          {reaction.message && <p className="helper">{reaction.message}</p>}
           <button
-            className="btn primary"
-            disabled={searching || replying}
-            aria-label="Send message"
+            type="button"
+            className="btn small"
+            onClick={() => setPosition({ x: 0, y: 0 })}
           >
-            <Send size={18} />
+            Reset pet position
           </button>
-        </form>
-        <details
-          className="companion-options"
-          open={optionsOpen}
-          onToggle={(event) => setOptionsOpen(event.currentTarget.open)}
-        >
-          <summary>Music &amp; preferences</summary>
-          <form
-            className="companion-song-search"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const form = event.currentTarget;
-              const requested = String(
-                new FormData(form).get("song") ?? "",
-              ).trim();
-              if (!requested || searching || replying) return;
-              void findSong(requested);
-            }}
+        </div>
+        <div className="companion-ask" hidden={view !== "ask"}>
+          <div
+            className="companion-log"
+            ref={chatLog}
+            role="log"
+            aria-label="Conversation"
           >
-            <label htmlFor="companion-song">Find a song</label>
-            <div>
-              <input
-                id="companion-song"
-                name="song"
-                type="search"
-                placeholder="Song title or artist"
-                maxLength={150}
-                required
-              />
-              <button
-                type="submit"
-                className="btn small"
-                disabled={searching || replying}
-              >
-                Search
-              </button>
-            </div>
-          </form>
-          <div className="companion-focus-player">
-            <strong>Built-in focus music</strong>
-            <audio
-              ref={player}
-              aria-label="Built-in focus music"
-              src={`${import.meta.env?.BASE_URL ?? "/"}pip-focus.wav`}
-              controls
-              loop
-              preload="none"
-              onPlay={() => {
-                setMusic(undefined);
-                setAudioError(false);
-                setAmbient(true);
-              }}
-              onPause={() => setAmbient(false)}
-              onError={() => {
-                setAmbient(false);
-                setAudioError(true);
-              }}
-            />
-            {audioError && (
-              <small role="status">
-                Focus music couldn’t start. Try playing it again.
-              </small>
+            {!conversationStarted && (
+              <p className="companion-message">
+                Ask what’s due, request study help, or say “play music.”
+              </p>
+            )}
+            {messages.map(({ text, from }, index) => (
+              <p className="companion-message" key={index} data-from={from}>
+                <span className="sr-only">
+                  {from === "student" ? "You: " : `${name}: `}
+                </span>
+                {text}
+              </p>
+            ))}
+            {searching && (
+              <p className="companion-message">Looking for your song...</p>
+            )}
+            {replying && (
+              <p className="companion-message">{name} is replying…</p>
             )}
           </div>
-          {music && (
-            <div className="companion-player">
-              <strong>{music.title}</strong>
-              <iframe
-                title={music.title}
-                src={`https://www.youtube-nocookie.com/embed/${music.id}`}
-                allow="encrypted-media; picture-in-picture; fullscreen"
-                allowFullScreen
-              />
-              <a
-                className="text-link"
-                href={`https://www.youtube.com/watch?v=${music.id}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Watch on YouTube
-              </a>
+          {!conversationStarted && (localAI || online) && !aiSetupRequired && (
+            <div className="companion-quick">
+              {studyPrompts.map(([label, prompt]) => (
+                <button
+                  key={label}
+                  type="button"
+                  className="btn small"
+                  disabled={searching || replying}
+                  onClick={() => {
+                    composerInput.current?.focus();
+                    void sendMessage(prompt);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
           )}
-          {query && (tracks.length > 1 || searchUnavailable) && (
-            <div className="companion-tracks">
-              {tracks
-                .filter((track) => track.id !== music?.id)
-                .map((track) => (
-                  <button
-                    type="button"
-                    className="btn small"
-                    key={track.id}
-                    onClick={() => openTrack(track)}
-                  >
-                    {track.title}
-                  </button>
-                ))}
-              {searchUnavailable && (
+          <form className="companion-composer" onSubmit={talk}>
+            <input
+              id="companion-message"
+              ref={composerInput}
+              aria-label={`Message ${name}`}
+              name="message"
+              placeholder={`Message ${name}...`}
+              required
+              maxLength={500}
+            />
+            <button
+              className="btn primary"
+              disabled={searching || replying}
+              aria-label="Send message"
+            >
+              <Send size={18} />
+            </button>
+          </form>
+          <details
+            className="companion-options"
+            open={optionsOpen}
+            onToggle={(event) => setOptionsOpen(event.currentTarget.open)}
+          >
+            <summary>Music &amp; preferences</summary>
+            <form
+              className="companion-song-search"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const form = event.currentTarget;
+                const requested = String(
+                  new FormData(form).get("song") ?? "",
+                ).trim();
+                if (!requested || searching || replying) return;
+                void findSong(requested);
+              }}
+            >
+              <label htmlFor="companion-song">Find a song</label>
+              <div>
+                <input
+                  id="companion-song"
+                  name="song"
+                  type="search"
+                  placeholder="Song title or artist"
+                  maxLength={150}
+                  required
+                />
+                <button
+                  type="submit"
+                  className="btn small"
+                  disabled={searching || replying}
+                >
+                  Search
+                </button>
+              </div>
+            </form>
+            <div className="companion-focus-player">
+              <strong>Built-in focus music</strong>
+              <audio
+                ref={player}
+                aria-label="Built-in focus music"
+                src={`${import.meta.env?.BASE_URL ?? "/"}pip-focus.wav`}
+                controls
+                loop
+                preload="none"
+                onPlay={() => {
+                  setMusic(undefined);
+                  setAudioError(false);
+                  setAmbient(true);
+                }}
+                onPause={() => setAmbient(false)}
+                onError={() => {
+                  setAmbient(false);
+                  setAudioError(true);
+                }}
+              />
+              {audioError && (
+                <small role="status">
+                  Focus music couldn’t start. Try playing it again.
+                </small>
+              )}
+            </div>
+            {music && (
+              <div className="companion-player">
+                <strong>{music.title}</strong>
+                <iframe
+                  title={music.title}
+                  src={`https://www.youtube-nocookie.com/embed/${music.id}`}
+                  allow="encrypted-media; picture-in-picture; fullscreen"
+                  allowFullScreen
+                />
                 <a
                   className="text-link"
-                  href={`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`}
+                  href={`https://www.youtube.com/watch?v=${music.id}`}
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Open search results on YouTube
+                  Watch on YouTube
                 </a>
-              )}
-            </div>
-          )}
-          <Link
-            className="btn small"
-            to="/support?tool=focus"
-            onClick={() => setOpen(false)}
-          >
-            <Timer size={15} /> Focus timer
-          </Link>
-          {(localAI || online) && (
-            <p className="helper companion-chat-notice">
-              {localAI
-                ? "Qwen processes study chat on this computer."
-                : "Gemini receives your message and up to three recent AI exchanges."}
-            </p>
-          )}
-          <Link
-            to="/support?tool=wellbeing#companion"
-            onClick={() => setOpen(false)}
-          >
-            Customize companion
-          </Link>
-          <label>
-            <input
-              type="checkbox"
-              checked={reminders}
-              onChange={(event) => {
-                setReminders(event.currentTarget.checked);
-                setBubble("");
-              }}
-            />{" "}
-            Show study reminders
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={roam}
-              onChange={(event) => {
-                setRoam(event.currentTarget.checked);
-                setPosition({ x: 0, y: 0 });
-              }}
-            />{" "}
-            Let my companion roam
-          </label>
-        </details>
+              </div>
+            )}
+            {query && (tracks.length > 1 || searchUnavailable) && (
+              <div className="companion-tracks">
+                {tracks
+                  .filter((track) => track.id !== music?.id)
+                  .map((track) => (
+                    <button
+                      type="button"
+                      className="btn small"
+                      key={track.id}
+                      onClick={() => openTrack(track)}
+                    >
+                      {track.title}
+                    </button>
+                  ))}
+                {searchUnavailable && (
+                  <a
+                    className="text-link"
+                    href={`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Open search results on YouTube
+                  </a>
+                )}
+              </div>
+            )}
+            <Link
+              className="btn small"
+              to="/support?tool=focus"
+              onClick={() => setOpen(false)}
+            >
+              <Timer size={15} /> Focus timer
+            </Link>
+            {(localAI || online) && (
+              <p className="helper companion-chat-notice">
+                {localAI
+                  ? "Qwen processes study chat on this computer."
+                  : "Gemini receives your message and up to three recent AI exchanges."}
+              </p>
+            )}
+            <Link
+              to="/support?tool=wellbeing#companion"
+              onClick={() => setOpen(false)}
+            >
+              Customize companion
+            </Link>
+            <label>
+              <input
+                type="checkbox"
+                checked={reminders}
+                onChange={(event) => {
+                  setReminders(event.currentTarget.checked);
+                  setBubble("");
+                }}
+              />{" "}
+              Show study reminders
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={roam}
+                onChange={(event) => {
+                  setRoam(event.currentTarget.checked);
+                  setPosition({ x: 0, y: 0 });
+                }}
+              />{" "}
+              Let my companion roam
+            </label>
+          </details>
+        </div>
       </section>
     </aside>
   );

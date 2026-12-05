@@ -11,6 +11,8 @@ const animations: Record<string, [row: number, seconds: number]> = {
   smoke: [4, 0.65],
   dance: [5, 0.85],
   stretch: [6, 1.2],
+  carry: [9, 0.42],
+  pounce: [12, 0.8],
 };
 
 export default function CompanionAvatar({
@@ -19,7 +21,7 @@ export default function CompanionAvatar({
   mood = "idle",
 }: {
   character?: NonNullable<AppData["companion"]>["character"];
-  size?: number;
+  size?: number | string;
   mood?: string;
 }) {
   const species = isSpecies(character) ? character : "sprout";
@@ -31,7 +33,7 @@ export default function CompanionAvatar({
       style={
         {
           backgroundImage: `url(${import.meta.env?.BASE_URL ?? "/"}pet-pocket/${species}.png)`,
-          "--sprite-size": `${size}px`,
+          "--sprite-size": typeof size === "number" ? `${size}px` : size,
           "--sprite-row": row,
           "--sprite-speed": `${seconds}s`,
         } as CSSProperties

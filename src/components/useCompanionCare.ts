@@ -60,7 +60,11 @@ export function useCompanionCare(
     const nextReaction = act(updated, action, Date.now());
     updated.journal = updated.journal.slice(-100);
     setPet(updated);
+    if (action === "throw" && nextReaction.mood === "happy") {
+      nextReaction.mood = "pounce";
+    }
     setReaction(nextReaction);
+    return nextReaction;
   }
 
   return { pet, care, reaction };

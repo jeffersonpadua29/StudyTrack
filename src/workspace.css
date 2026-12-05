@@ -1299,22 +1299,6 @@ textarea::placeholder {
   bottom: max(var(--st-space-5), env(safe-area-inset-bottom));
   z-index: 25;
 }
-.companion-pet {
-  touch-action: none;
-  cursor: grab;
-  min-width: 3.25rem;
-  min-height: 3.25rem;
-  font-size: 1.5rem;
-  border-radius: 50%;
-}
-.companion-pet:active {
-  cursor: grabbing;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .companion-pet.roaming {
-    transition: translate 1.6s ease-in-out;
-  }
-}
 .companion-chat {
   position: absolute;
   right: 0;

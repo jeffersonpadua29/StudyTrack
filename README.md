@@ -58,7 +58,7 @@ npm.cmd run dev
 
 Open the local URL printed by Vite. It serves both the React app and the Express API. The demo works without cloud credentials. To connect a cloud workspace, copy [.env.example](.env.example) to `.env.local` and fill in the Firebase and Supabase settings.
 
-On the local Vite URL, the study companion uses the same Ollama model as Pet Pocket (`qwen3:4b-instruct`). Start Ollama on the computer running Vite and reuse the model from Pet Pocket, or install it with `ollama pull qwen3:4b-instruct`. If you already had Vite open, restart it so it picks up the local chat route. The hosted companion uses Gemini. Open **Care for Pip** in the companion panel to feed, pet, play ball, or nap. Care progress is saved in this browser for each StudyTrack account or the demo.
+On the local Vite URL, the study companion uses the same Ollama model as Pet Pocket (`qwen3:4b-instruct`). Start Ollama on the computer running Vite and reuse the model from Pet Pocket, or install it with `ollama pull qwen3:4b-instruct`. If you already had Vite open, restart it so it picks up the local chat route. The hosted companion uses Gemini. Click the pet for care controls, click the toy ball to toss it, or choose **Ask Pip** to chat. Drag the pet or use the arrow keys while it has keyboard focus to move it. Care progress is saved in this browser for each StudyTrack account or the demo.
 
 On Vercel, set the same variables in the project environment. The Express function uses `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` at runtime. Store private Gemini and YouTube API keys in Supabase Edge Function secrets.
 
